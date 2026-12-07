@@ -111,11 +111,11 @@ export default function Header({
   };
 
   return (
-    <header style={{ textAlign: 'center', paddingTop: '1rem', marginBottom: '1.75rem' }}>
-      <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.4rem' }}>
+    <header style={{ textAlign: 'center', paddingTop: '0.25rem', marginBottom: '1.25rem' }}>
+      <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.25rem' }}>
         <div style={{
-          width: '32px',
-          height: '32px',
+          width: '28px',
+          height: '28px',
           borderRadius: '8px',
           background: 'linear-gradient(135deg, #8B5CF6, #06B6D4)',
           display: 'flex',
@@ -123,10 +123,10 @@ export default function Header({
           justifyContent: 'center',
           color: '#FFFFFF'
         }}>
-          <Sparkles size={18} />
+          <Sparkles size={16} />
         </div>
         <span style={{
-          fontSize: '1.05rem',
+          fontSize: '1rem',
           fontWeight: 800,
           letterSpacing: '0.04em',
           textTransform: 'uppercase',
@@ -136,33 +136,36 @@ export default function Header({
         </span>
       </div>
 
-      {/* Main Required Headline */}
-      <h1 style={{
-        fontSize: '2.15rem',
-        fontWeight: 800,
-        letterSpacing: '-0.03em',
-        color: 'var(--text-primary)',
-        margin: '0.2rem 0 0.4rem',
-        lineHeight: 1.2
-      }}>
+      {/* Compact Headline so useful controls stay above the fold */}
+      <h1
+        className="hero-title"
+        style={{
+          fontSize: '1.75rem',
+          fontWeight: 800,
+          letterSpacing: '-0.025em',
+          color: 'var(--text-primary)',
+          margin: '0.1rem 0 0.25rem',
+          lineHeight: 1.2
+        }}
+      >
         What anime are you trying to remember?
       </h1>
 
       <p style={{
-        fontSize: '1.05rem',
+        fontSize: '0.94rem',
         color: 'var(--text-secondary)',
-        marginBottom: '0.85rem',
+        marginBottom: '0.65rem',
         fontWeight: 400
       }}>
         “You remember the scene. We’ll find the anime.”
       </p>
 
       {/* Status Badges & Attribution */}
-      <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap', marginBottom: '0.85rem' }}>
+      <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap', marginBottom: '0.6rem' }}>
         {renderStatusBadge()}
 
-        <span style={{ fontSize: '0.74rem', color: 'var(--text-muted)', background: 'var(--bg-input)', padding: '0.2rem 0.55rem', borderRadius: 'var(--radius-full)', border: '1px solid var(--border-subtle)' }}>
-          Catalog Artwork & Records via AniList & MyAnimeList
+        <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)', background: 'var(--bg-input)', padding: '0.2rem 0.55rem', borderRadius: 'var(--radius-full)', border: '1px solid var(--border-subtle)' }}>
+          Catalog via AniList &amp; MyAnimeList
         </span>
       </div>
 

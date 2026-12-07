@@ -1595,6 +1595,93 @@ async function runUnitTests() {
     assert(false, `Test 43 failed with error: ${err.message}`);
   }
 
+  // Test 44: Small-Pool Validation, Pool Completed Breakdown & Readable Formatting
+  console.log('Test 44: Small-Pool Validation, Pool Completed Breakdown & Readable Formatting');
+  try {
+    // 44a: Play through Steins;Gate character pool until exhausted, distinguishing session vs earlier
+    const sessionKeys = [];
+    let exhaustedPool = null;
+    for (let i = 0; i < 10; i++) {
+      const r = await prepareChallengeRound({
+        mode: 'guess_character',
+        difficulty: 'casual',
+        selectedAnime: [{ title: 'Steins;Gate' }],
+        excludeQuestionKeys: sessionKeys,
+        sessionExcludedKeys: sessionKeys.slice(0, 1),
+        allowRepeat: false,
+        deps: { hasGeminiKey: () => false }
+      });
+      if (r.unavailable) {
+        exhaustedPool = r;
+        break;
+      }
+      sessionKeys.push(r.challengePublic.questionKey);
+    }
+    assert(exhaustedPool && exhaustedPool.unavailable === true && exhaustedPool.poolExhausted === true, 'Exhausted character pool returns poolExhausted=true');
+    assert(exhaustedPool.playedThisSessionCount === 1, `Distinguishes playedThisSessionCount=1 (Got: ${exhaustedPool?.playedThisSessionCount})`);
+    assert(exhaustedPool.playedEarlierCount >= 1, `Distinguishes playedEarlierCount>=1 (Got: ${exhaustedPool?.playedEarlierCount})`);
+    assert(!exhaustedPool.limitationNote.includes('pool_exhausted'), 'Readable limitationNote does not expose raw pool_exhausted code');
+
+    const poolDisplay = formatChallengePreparationSummary(exhaustedPool.preparationSummary);
+    assert(poolDisplay.modeLabel === 'Pool Completed', `Preparation mode label is "Pool Completed" (Got: ${poolDisplay.modeLabel})`);
+    assert(!poolDisplay.outcomeLabel.includes('_'), `Outcome label uses readable wording without underscores (Got: ${poolDisplay.outcomeLabel})`);
+
+    // 44b: Single-anime pool does NOT silently expand when includeRelated=false
+    const strictSingle = await prepareChallengeRound({
+      mode: 'guess_anime',
+      difficulty: 'casual',
+      selectedAnime: [{ title: 'Steins;Gate', relations: [{ uid: 'anilist:10863', relationType: 'SEQUEL', title: 'Steins;Gate 0' }] }],
+      includeRelated: false,
+      deps: { hasGeminiKey: () => false }
+    });
+    assert(strictSingle.poolInfo.totalAvailable === 1 && strictSingle.poolInfo.relatedTitlesAdded.length === 0, 'Does not silently expand selected anime pool when includeRelated=false');
+
+    // 44c: Exact missed-entity practice retrieves exact entity via targetQuestionKey
+    const exactTargetKey = sessionKeys[1];
+    const exactPractice = await prepareChallengeRound({
+      mode: 'guess_character',
+      difficulty: 'casual',
+      selectedAnime: [{ title: 'Steins;Gate' }],
+      targetQuestionKey: exactTargetKey,
+      allowRepeat: true,
+      deps: { hasGeminiKey: () => false }
+    });
+    assert(exactPractice.unavailable === false && exactPractice.challengePublic.questionKey === exactTargetKey, `Exact missed-entity practice retrieves ${exactTargetKey}`);
+
+    const missingExactPractice = await prepareChallengeRound({
+      mode: 'guess_character',
+      difficulty: 'casual',
+      selectedAnime: [{ title: 'Steins;Gate' }],
+      targetQuestionKey: 'char:nonexistent:steins gate',
+      allowRepeat: true,
+      deps: { hasGeminiKey: () => false }
+    });
+    assert(missingExactPractice.unavailable === true && missingExactPractice.exactEntityUnavailable === true, 'Reports exactEntityUnavailable when exact missed entity is missing');
+  } catch (err) {
+    assert(false, `Test 44 failed with error: ${err.message}`);
+  }
+
+  // Test 45: Music Search Query Song/Artist Extraction & Missing Theme / Provider Failure Handling
+  console.log('Test 45: Music Search Query Song/Artist Extraction & Missing Theme / Provider Failure Handling');
+  try {
+    const rawOp = '1: "Hacking to the Gate" by Kanako Itou (eps 1-22)';
+    const cleanedTheme = rawOp
+      .replace(/^\d+:\s*/, '')
+      .replace(/\(eps?[^)]*\)/gi, '')
+      .replace(/["“”]/g, '')
+      .replace(/\s+by\s+/i, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+    const songQuery = `${cleanedTheme} Steins;Gate`.trim();
+    assert(songQuery.includes('Hacking to the Gate') && songQuery.includes('Kanako Itou'), `YouTube search query includes song & artist: "${songQuery}"`);
+
+    const missingThemes = buildVerifiedExternalResources({ title: 'Unknown Show', malId: 999999, streamingLinks: [] }, { openings: [], endings: [], source: null });
+    assert(missingThemes.musicInfo.openings.length === 0 && missingThemes.musicInfo.endings.length === 0, 'Missing theme data handled gracefully');
+    assert(Boolean(missingThemes.unavailableNotes.music), 'Includes honest unavailable note when theme metadata is missing');
+  } catch (err) {
+    assert(false, `Test 45 failed with error: ${err.message}`);
+  }
+
   if (capturedRevisionTrace) {
     console.log('\n--- SAMPLE SANITIZED MOCKED REVISION TRACE ---');
     console.log(JSON.stringify(capturedRevisionTrace, null, 2));

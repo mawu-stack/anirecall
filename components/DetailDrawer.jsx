@@ -1,6 +1,7 @@
 // components/DetailDrawer.jsx
 import React, { useEffect, useState, useRef } from 'react';
 import { LOCAL_POSTER_FALLBACK, handleImageFallback } from '../lib/image-fallback';
+import ExploreThisAnime from './ExploreThisAnime';
 import {
   X,
   Check,
@@ -573,28 +574,6 @@ export default function DetailDrawer({
                 </section>
               )}
 
-              {richDetails.characters?.length > 0 && (
-                <section>
-                  <h4 style={{ fontSize: '0.78rem', textTransform: 'uppercase', color: 'var(--text-muted)', marginBottom: '0.5rem' }}>
-                    Character Portrait Gallery
-                  </h4>
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(115px, 1fr))', gap: '0.55rem' }}>
-                    {richDetails.characters.slice(0, 8).map((ch, idx) => (
-                      <div key={ch.id || idx} style={{ background: 'var(--bg-input)', borderRadius: 'var(--radius-sm)', padding: '0.4rem', border: '1px solid var(--border-subtle)', textAlign: 'center' }}>
-                        <img
-                          src={ch.imageUrl || LOCAL_POSTER_FALLBACK}
-                          alt={ch.name}
-                          onError={handleImageFallback}
-                          style={{ width: '100%', height: '95px', objectFit: 'cover', borderRadius: '4px', marginBottom: '0.3rem' }}
-                        />
-                        <div style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-primary)' }}>{ch.name}</div>
-                        <div style={{ fontSize: '0.68rem', color: 'var(--accent-cyan)' }}>{ch.role || 'Character'}</div>
-                      </div>
-                    ))}
-                  </div>
-                </section>
-              )}
-
               <section>
                 <h4 style={{ fontSize: '0.78rem', textTransform: 'uppercase', color: 'var(--text-muted)', marginBottom: '0.4rem' }}>
                   Related Seasons & Releases
@@ -628,26 +607,16 @@ export default function DetailDrawer({
                 )}
               </section>
 
-              {richDetails.recommendations?.length > 0 && (
-                <section>
-                  <h4 style={{ fontSize: '0.78rem', textTransform: 'uppercase', color: 'var(--text-muted)', marginBottom: '0.45rem' }}>
-                    Explained Recommendations
-                  </h4>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
-                    {richDetails.recommendations.slice(0, 4).map((rec, idx) => (
-                      <div key={rec.uid || idx} style={{ background: 'var(--bg-input)', padding: '0.55rem 0.7rem', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border-subtle)' }}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem' }}>
-                          <strong style={{ fontSize: '0.82rem', color: 'var(--text-primary)' }}>{rec.title}</strong>
-                          <span style={{ fontSize: '0.68rem', color: rec.recommendationSource === 'community_anilist' ? 'var(--accent-cyan)' : 'var(--accent-violet-light)' }}>
-                            {rec.recommendationSource === 'community_anilist' ? 'Community + Metadata' : 'Metadata Similarity'}
-                          </span>
-                        </div>
-                        <p style={{ fontSize: '0.74rem', color: 'var(--text-secondary)', marginTop: '0.2rem' }}>{rec.reason}</p>
-                      </div>
-                    ))}
-                  </div>
-                </section>
-              )}
+              <ExploreThisAnime
+                animeUid={richDetails.uid}
+                animeTitle={richDetails.title}
+                spoilerOptIn={showSpoiler}
+                initialDetails={richDetails}
+                defaultExpanded={true}
+                onSaveForLater={onSaveToLater}
+                onPlayFromAnime={(a) => onPlayThisAnime?.(a)}
+                onOpenAnimeDetails={onOpenAnimeDetails}
+              />
 
               {richDetails.externalResources && (
                 <section>
@@ -687,18 +656,6 @@ export default function DetailDrawer({
                             </a>
                           ))}
                         </div>
-                      </div>
-                    )}
-
-                    {(richDetails.externalResources.musicInfo?.openings?.length > 0 || richDetails.externalResources.musicInfo?.endings?.length > 0) && (
-                      <div style={{ background: 'var(--bg-input)', padding: '0.5rem 0.65rem', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border-subtle)' }}>
-                        <strong style={{ color: 'var(--text-primary)' }}>Catalog Theme Metadata ({richDetails.externalResources.musicInfo.provenance} — OP/ED credits only, no audio playback):</strong>
-                        {richDetails.externalResources.musicInfo.openings.slice(0, 2).map((op, i) => (
-                          <div key={`op-${i}`} style={{ fontSize: '0.74rem', color: 'var(--text-secondary)', marginTop: '0.2rem' }}>OP: {op}</div>
-                        ))}
-                        {richDetails.externalResources.musicInfo.endings.slice(0, 2).map((ed, i) => (
-                          <div key={`ed-${i}`} style={{ fontSize: '0.74rem', color: 'var(--text-secondary)', marginTop: '0.15rem' }}>ED: {ed}</div>
-                        ))}
                       </div>
                     )}
                   </div>

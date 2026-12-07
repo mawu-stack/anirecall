@@ -637,6 +637,7 @@ export default function Home() {
           recentlyPlayedKeys={collection.recentlyPlayedKeys || []}
           onRecordPlayedKey={(key) => updateCollection(prev => recordPlayedQuestionKey(prev, key))}
           onRecordMissedQuestion={(missed) => updateCollection(prev => recordMissedQuestion(prev, missed))}
+          onSaveForLater={handleSaveToLater}
           onSelectAnime={(title) => {
             setActiveSection('recall');
             setCurrentMode('story');
