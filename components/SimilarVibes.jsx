@@ -1,6 +1,7 @@
 // components/SimilarVibes.jsx
 import React, { useState, useEffect } from 'react';
 import { Sparkles, X, ArrowRight, ExternalLink, Compass } from 'lucide-react';
+import { LOCAL_POSTER_FALLBACK, handleImageFallback } from '../lib/image-fallback';
 
 export default function SimilarVibes({
   confirmedAnime,
@@ -161,7 +162,8 @@ export default function SimilarVibes({
               >
                 <div style={{ display: 'flex', gap: '0.75rem', marginBottom: '0.65rem' }}>
                   <img
-                    src={rec.posterUrl || 'https://via.placeholder.com/150x215?text=No+Poster'}
+                    src={rec.posterUrl || LOCAL_POSTER_FALLBACK}
+                    onError={handleImageFallback}
                     alt={rec.title}
                     style={{
                       width: '70px',

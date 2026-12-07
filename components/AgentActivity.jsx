@@ -116,7 +116,10 @@ export default function AgentActivity({ trace, hasActiveSearch, isLoading }) {
   const modeMeta = EXECUTION_MODE_LABELS[trace.executionMode] || EXECUTION_MODE_LABELS.fallback;
   const stopLabel = STOP_REASON_LABELS[trace.stopReason] || 'Completed';
   const rounds = trace.roundsCompleted ?? 0;
-  const hasRevisionSequence = rounds >= 2 || trace.events.some(e => e.action === 'revise_search_strategy');
+  const hasInitialReview = trace.events.some(e => e.action === 'review_evidence');
+  const hasRevision = trace.events.some(e => e.action === 'revise_search_strategy');
+  const hasSecondReview = trace.events.some(e => e.action === 'review_revision');
+  const hasRevisionSequence = hasInitialReview && hasRevision && hasSecondReview;
 
   return (
     <section

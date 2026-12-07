@@ -1,6 +1,7 @@
 // components/VisualExamples.jsx
 import React, { useState } from 'react';
 import { Sparkles, ArrowRight, ChevronDown, ChevronUp } from 'lucide-react';
+import { handleImageFallback } from '../lib/image-fallback';
 
 export const VISUAL_EXAMPLES = [
   {
@@ -127,9 +128,7 @@ export default function VisualExamples({ onSelectExample }) {
                   filter: 'brightness(0.75)'
                 }}
                 loading="lazy"
-                onError={(e) => {
-                  e.currentTarget.src = 'https://via.placeholder.com/260x110?text=Anime+Scene';
-                }}
+                onError={handleImageFallback}
               />
               <div
                 style={{

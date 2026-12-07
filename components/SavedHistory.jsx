@@ -1,5 +1,6 @@
 // components/SavedHistory.jsx
 import React, { useState } from 'react';
+import { LOCAL_POSTER_FALLBACK, handleImageFallback } from '../lib/image-fallback';
 import {
   BookmarkCheck,
   Trash2,
@@ -181,7 +182,8 @@ export default function SavedHistory({
                       title={`Click to view details for ${item.anime.title}`}
                     >
                       <img
-                        src={item.anime.posterUrl || 'https://via.placeholder.com/225x320?text=No+Poster'}
+                        src={item.anime.posterUrl || LOCAL_POSTER_FALLBACK}
+                        onError={handleImageFallback}
                         alt={item.anime.title}
                         style={{ width: '100%', height: '100%', objectFit: 'cover' }}
                         loading="lazy"
@@ -286,7 +288,8 @@ export default function SavedHistory({
                     }}
                   >
                     <img
-                      src={item.anime.posterUrl || 'https://via.placeholder.com/150x215?text=No+Poster'}
+                      src={item.anime.posterUrl || LOCAL_POSTER_FALLBACK}
+                      onError={handleImageFallback}
                       alt={item.anime.title}
                       style={{
                         width: '75px',

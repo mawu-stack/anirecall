@@ -29,10 +29,11 @@ export default function Home() {
   const [previousQuestions, setPreviousQuestions] = useState([]);
   const [followUpQuestion, setFollowUpQuestion] = useState(null);
   const [reasoningSummary, setReasoningSummary] = useState('');
-  const [isDemoMode, setIsDemoMode] = useState(true);
-  const [providerStatus, setProviderStatus] = useState('missing_credentials');
+  const [isDemoMode, setIsDemoMode] = useState(false);
+  const [providerStatus, setProviderStatus] = useState('idle');
   const [geminiDiagnostics, setGeminiDiagnostics] = useState(null);
   const [collaborationTrace, setCollaborationTrace] = useState(null);
+  const [searchSessionId, setSearchSessionId] = useState(0);
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
 
@@ -44,8 +45,9 @@ export default function Home() {
   const [showSimilarVibes, setShowSimilarVibes] = useState(false);
   const [historyItems, setHistoryItems] = useState([]);
 
-  // Race condition protection: ignore stale async responses
+  // Race condition & cancellation protection: invalidate & abort stale/cancelled requests
   const activeRequestIdRef = useRef(0);
+  const activeAbortControllerRef = useRef(null);
 
   // Load saved history from localStorage on mount
   useEffect(() => {
@@ -118,9 +120,18 @@ export default function Home() {
   };
 
   /**
-   * Explicit New Search: resets all prior clues, exclusions, follow-up history, and stale summaries.
+   * Explicit New Search: immediately invalidates/cancels pending requests and resets
+   * prior clues, exclusions, follow-up history, comparisons, open details, and stale summaries.
    */
   const handleNewSearch = (newQuery = '', overrideMode = null) => {
+    // Invalidate & cancel any in-flight request immediately, even if no replacement starts
+    activeRequestIdRef.current += 1;
+    if (activeAbortControllerRef.current) {
+      activeAbortControllerRef.current.abort();
+      activeAbortControllerRef.current = null;
+    }
+    setIsLoading(false);
+
     const q = typeof newQuery === 'string' ? newQuery : '';
     setQuery(q);
     if (overrideMode) {
@@ -133,9 +144,17 @@ export default function Home() {
     setPreviousQuestions([]);
     setFollowUpQuestion(null);
     setComparisonData(null);
+    setConfirmedAnime(null);
+    setCelebrationAnime(null);
+    setRefiningCandidate(null);
+    setShowSimilarVibes(false);
     setReasoningSummary('');
+    setGeminiDiagnostics(null);
     setCollaborationTrace(null);
+    setProviderStatus('idle');
+    setIsDemoMode(false);
     setErrorMessage('');
+    setSearchSessionId(prev => prev + 1);
 
     if (q.trim()) {
       executeSearch({
@@ -177,8 +196,13 @@ export default function Home() {
 
     if (!q.trim() && activeClues.length === 0) return;
 
-    // Increment request ID to invalidate any prior in-flight requests
+    // Increment request ID & abort any prior in-flight request
     const currentReqId = ++activeRequestIdRef.current;
+    if (activeAbortControllerRef.current) {
+      activeAbortControllerRef.current.abort();
+    }
+    const controller = new AbortController();
+    activeAbortControllerRef.current = controller;
 
     setIsLoading(true);
     setErrorMessage('');
@@ -190,6 +214,7 @@ export default function Home() {
       const res = await fetch('/api/agent/recall', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        signal: controller.signal,
         body: JSON.stringify({
           query: q,
           existingClues: isNewSearch ? [] : activeClues,
@@ -204,36 +229,43 @@ export default function Home() {
 
       const json = await res.json();
 
-      // Guard: Ignore response if a newer search began while this request was in flight
+      // Guard: Ignore response if a newer search began or New Search cancelled this request
       if (currentReqId !== activeRequestIdRef.current) {
         return;
       }
 
-      if (json.success && json.data) {
+      if (res.ok && json.success && json.data) {
         setClues(json.data.clues || []);
         setCandidates(json.data.candidates || []);
         setFollowUpQuestion(json.data.followUpQuestion || null);
         setReasoningSummary(json.data.reasoningSummary || '');
         setIsDemoMode(Boolean(json.data.isDemoMode));
-        if (json.data.providerStatus) {
-          setProviderStatus(json.data.providerStatus);
-        }
-        if (json.data.geminiDiagnostics) {
-          setGeminiDiagnostics(json.data.geminiDiagnostics);
-        }
+        setProviderStatus(json.data.providerStatus || 'fallback_fixture');
+        setGeminiDiagnostics(json.data.geminiDiagnostics || null);
         setCollaborationTrace(json.data.collaborationTrace || null);
         if (json.data.answeredCategories) setAnsweredCategories(json.data.answeredCategories);
         if (json.data.previousQuestions) setPreviousQuestions(json.data.previousQuestions);
       } else {
+        setCandidates([]);
+        setFollowUpQuestion(null);
+        setReasoningSummary('');
         setCollaborationTrace(null);
+        setGeminiDiagnostics(null);
+        setProviderStatus('request_failed');
         setErrorMessage(json.error || 'Failed to process memory clues.');
       }
     } catch (err) {
-      if (currentReqId === activeRequestIdRef.current) {
-        console.error('Search request failed:', err);
-        setCollaborationTrace(null);
-        setErrorMessage(err.message || 'Network error communicating with the AniRecall agent.');
+      if (err?.name === 'AbortError' || currentReqId !== activeRequestIdRef.current) {
+        return;
       }
+      console.error('Search request failed:', err);
+      setCandidates([]);
+      setFollowUpQuestion(null);
+      setReasoningSummary('');
+      setCollaborationTrace(null);
+      setGeminiDiagnostics(null);
+      setProviderStatus('request_failed');
+      setErrorMessage(err.message || 'Network error communicating with the AniRecall agent.');
     } finally {
       if (currentReqId === activeRequestIdRef.current) {
         setIsLoading(false);
@@ -492,6 +524,7 @@ export default function Home() {
               />
               <CandidateList
                 candidates={candidates}
+                searchSessionId={searchSessionId}
                 onConfirmCandidate={handleConfirmCandidate}
                 onExcludeCandidate={handleExcludeCandidate}
                 onRefineCandidate={handleOpenRefineModal}

@@ -7,6 +7,8 @@ import { runRecallAgent, evaluateCandidateAgainstClues } from '../lib/agent-core
 import { searchAnime, getAnimeDetails, searchCharacters } from '../lib/anime-catalog.js';
 import { VERIFIED_ANIME_FIXTURES } from '../lib/fixture-catalog.js';
 import { isTextJsonCompatibleModel, classifyGeminiError } from '../lib/gemini-client.js';
+import { sealRoundToken, unsealRoundToken, evaluateChallengeGuess, computeRoundScore } from '../lib/game-security.js';
+import { prepareChallengeRound, processChallengeAction, runDeterministicQuestionChecks } from '../lib/challenge-engine.js';
 
 let passedCount = 0;
 let failedCount = 0;
@@ -1038,6 +1040,341 @@ async function runUnitTests() {
     assert(round1ReviewEvt.outputSummary.includes('unverified'), 'Feedback explicitly frames missing synopsis detail as unverified');
   } catch (err) {
     assert(false, `Test 31 failed with error: ${err.message}`);
+  }
+
+  console.log('\n-----------------------------------------------------');
+
+  // Test 32: Unresolved Reviewer Outcome & Verified Follow-Up Options ("Neither")
+  console.log('Test 32: Unresolved Reviewer Outcome & Verified Follow-Up Options ("Neither")');
+  try {
+    const resUnresolved = await runRecallAgent({
+      query: 'Supernatural thriller series with dark mind games and detectives',
+      deps: {
+        hasGeminiKey: () => true,
+        getGeminiModel: () => 'mock-gemini-text',
+        callGemini: async (prompt, opts) => {
+          if (opts.stage === 'clueExtraction') {
+            return JSON.stringify([{ category: 'genre', text: 'Psychological / Mystery', confidence: 'sure' }]);
+          }
+          if (opts.stage === 'candidateGeneration') {
+            return JSON.stringify(['Death Note', 'Psycho-Pass']);
+          }
+          if (opts.stage === 'candidateReview') {
+            return JSON.stringify({
+              decision: 'revise',
+              candidateUids: ['mal:1535'],
+              evidenceReferences: ['mal:1535: Psychological mystery'],
+              unsupportedOrConflictingClues: [],
+              feedback: 'Need stronger evidence to confirm.'
+            });
+          }
+          if (opts.stage === 'researcherRevision') {
+            return JSON.stringify({ titles: ['Erased'], queries: ['Erased'] });
+          }
+          return '[]';
+        }
+      }
+    });
+    assert(resUnresolved.collaborationTrace?.stopReason === 'round_limit_reached', 'Stopped at round_limit_reached');
+    assert(resUnresolved.reasoningSummary.includes('unresolved') || resUnresolved.reasoningSummary.includes('not Reviewer-approved'), `Summary marks round-limit result as unresolved (Got: ${resUnresolved.reasoningSummary})`);
+    if (resUnresolved.followUpQuestion) {
+      assert(resUnresolved.followUpQuestion.options.includes('Neither'), 'Follow-up question includes "Neither" option');
+      assert(resUnresolved.followUpQuestion.options.includes("I don't remember"), 'Follow-up question includes "I don\'t remember" option');
+    } else {
+      assert(true, 'Follow-up skipped when no verified difference needed');
+    }
+  } catch (err) {
+    assert(false, `Test 32 failed with error: ${err.message}`);
+  }
+
+  console.log('\n-----------------------------------------------------');
+
+  // Test 33: Game Security — Answer Matching, Aliases, Typos & Shared-Name Disambiguation
+  console.log('Test 33: Game Security — Answer Matching, Aliases, Typos & Shared-Name Disambiguation');
+  try {
+    const exact = evaluateChallengeGuess('Rintarou Okabe', 'Rintarou Okabe', ['Okarin', 'Hououin Kyouma']);
+    assert(exact.match === true && exact.matchType === 'exact', 'Accepts exact character name');
+
+    const alias = evaluateChallengeGuess('Hououin Kyouma', 'Rintarou Okabe', ['Okarin', 'Hououin Kyouma']);
+    assert(alias.match === true, 'Accepts verified alias');
+
+    const typo = evaluateChallengeGuess('Rintaro Okabe', 'Rintarou Okabe', ['Okarin']);
+    assert(typo.match === true && typo.matchType === 'typo_tolerant', 'Accepts bounded 1-char typo');
+
+    const wrong = evaluateChallengeGuess('Monkey D Luffy', 'Rintarou Okabe', ['Okarin']);
+    assert(wrong.match === false, 'Rejects incorrect character guess');
+
+    const ambig = evaluateChallengeGuess('Hinata', 'Shoyo Hinata', ['Little Giant']);
+    assert(ambig.match === false && ambig.ambiguous === true, 'Disambiguates shared single name "Hinata"');
+  } catch (err) {
+    assert(false, `Test 33 failed with error: ${err.message}`);
+  }
+
+  console.log('\n-----------------------------------------------------');
+
+  // Test 34: Secure Round Tokens — No Leakage, Tampering & Expiration Checks
+  console.log('Test 34: Secure Round Tokens — No Leakage, Tampering & Expiration Checks');
+  try {
+    const prepared = await prepareChallengeRound({
+      mode: 'guess_anime',
+      difficulty: 'casual',
+      spoilerOptIn: false,
+      deps: { hasGeminiKey: () => false }
+    });
+    assert(Boolean(prepared.roundToken) && !prepared.roundToken.includes('Steins'), 'Round token is opaque and encrypted');
+    const pubJson = JSON.stringify(prepared.challengePublic);
+    assert(prepared.challengePublic.revealedHints.length === 1, 'Only initial hint is exposed before reveal');
+    assert(!pubJson.includes('"answer"'), 'Public payload does not expose answer field');
+
+    // Tampered token rejected
+    const tampered = processChallengeAction({ roundToken: prepared.roundToken + 'tamper', action: 'guess', guess: 'Steins;Gate' });
+    assert(tampered.status === 400 && Boolean(tampered.error), 'Rejects tampered roundToken');
+
+    // Expired token rejected
+    const expiredToken = sealRoundToken({
+      roundId: 'rnd-exp',
+      mode: 'guess_anime',
+      answer: 'Steins;Gate',
+      aliases: [],
+      hints: [{ stage: 1, label: 'H1', text: 'Time travel' }],
+      answerSummary: { title: 'Steins;Gate' },
+      hintsRevealed: 1,
+      attemptsUsed: 0,
+      maxAttempts: 5,
+      issuedAt: Date.now() - 100000,
+      expiresAt: Date.now() - 1000
+    });
+    const expiredRes = processChallengeAction({ roundToken: expiredToken, action: 'guess', guess: 'Steins;Gate' });
+    assert(expiredRes.status === 410 && expiredRes.expired === true, 'Rejects expired roundToken with HTTP 410');
+  } catch (err) {
+    assert(false, `Test 34 failed with error: ${err.message}`);
+  }
+
+  console.log('\n-----------------------------------------------------');
+
+  // Test 35: Hint Scoring, Repeated Hint Requests & Multiple Choice Penalty
+  console.log('Test 35: Hint Scoring, Repeated Hint Requests & Multiple Choice Penalty');
+  try {
+    const token = sealRoundToken({
+      roundId: 'rnd-score',
+      mode: 'guess_anime',
+      answer: 'Steins;Gate',
+      aliases: ['Steins Gate'],
+      hints: [
+        { stage: 1, label: 'H1', text: 'Sci-Fi series from 2011.' },
+        { stage: 2, label: 'H2', text: 'Features a modified microwave.' }
+      ],
+      distractors: ['Death Note', 'Odd Taxi', 'Cowboy Bebop'],
+      answerSummary: { title: 'Steins;Gate' },
+      hintsRevealed: 1,
+      attemptsUsed: 0,
+      maxAttempts: 5,
+      multipleChoiceUsed: false,
+      issuedAt: Date.now(),
+      expiresAt: Date.now() + 60000
+    });
+
+    // Request hint 2
+    const h2 = processChallengeAction({ roundToken: token, action: 'hint' });
+    assert(h2.data.hintsRevealed === 2, 'Unlocks 2nd hint');
+    // Repeated hint request at max does NOT exceed totalHints
+    const hRepeat = processChallengeAction({ roundToken: h2.data.roundToken, action: 'hint' });
+    assert(hRepeat.data.hintsRevealed === 2, 'Repeated hint request does not over-increment hintsRevealed');
+
+    // Enable multiple choice
+    const mc = processChallengeAction({ roundToken: hRepeat.data.roundToken, action: 'enable_choices' });
+    assert(mc.data.options.length === 4 && mc.data.options.includes('Steins;Gate'), 'Returns 4 multiple-choice options including answer');
+
+    // Wrong guess then correct guess: 100 base - 15 (1 extra hint) - 10 (1 wrong attempt) - 20 (MC) = 55 pts
+    const wrongGuess = processChallengeAction({ roundToken: mc.data.roundToken, action: 'guess', guess: 'Death Note' });
+    assert(wrongGuess.data.correct === false && wrongGuess.data.attemptsUsed === 1, 'Tracks wrong attempt');
+    const rightGuess = processChallengeAction({ roundToken: wrongGuess.data.roundToken, action: 'guess', guess: 'Steins;Gate' });
+    assert(rightGuess.data.correct === true && rightGuess.data.scoreAwarded === 55, `Server computes exact score 55 (Got: ${rightGuess.data.scoreAwarded})`);
+  } catch (err) {
+    assert(false, `Test 35 failed with error: ${err.message}`);
+  }
+
+  console.log('\n-----------------------------------------------------');
+
+  // Test 36: Game Agent Collaboration — Curator Rejection, Revision & Discard Fallback
+  console.log('Test 36: Game Agent Collaboration — Curator Rejection, Revision & Discard Fallback');
+  try {
+    // 36a: Curator proposes leaking hint -> Verifier rejects -> Curator revises -> Approved
+    let curatorCalls = 0;
+    const revRound = await prepareChallengeRound({
+      mode: 'guess_anime',
+      difficulty: 'casual',
+      spoilerOptIn: false,
+      deps: {
+        hasGeminiKey: () => true,
+        callGemini: async (prompt, opts) => {
+          if (opts.stage === 'gameCurator') {
+            curatorCalls++;
+            return JSON.stringify({
+              hints: [
+                { stage: 1, label: 'Clue 1', text: 'A series with an iconic notebook.' },
+                { stage: 2, label: 'Clue 2', text: 'Features a detective.' }
+              ]
+            });
+          }
+          if (opts.stage === 'gameVerifier') {
+            return JSON.stringify({ approved: false, feedback: 'Hint 1 is too vague; make it grounded without spoilers.' });
+          }
+          if (opts.stage === 'gameCuratorRevision') {
+            return JSON.stringify({
+              hints: [
+                { stage: 1, label: 'Clue 1', text: 'A psychological cat-and-mouse thriller from 2006.' },
+                { stage: 2, label: 'Clue 2', text: 'Involves a supernatural rule-bound item.' }
+              ]
+            });
+          }
+          return '{}';
+        }
+      }
+    });
+    assert(revRound.preparationSummary.revisionCount === 1, 'Game Curator performed 1 revision');
+    assert(
+      revRound.preparationSummary.verificationOutcome === 'revised_and_approved' || revRound.preparationSummary.verificationOutcome === 'discarded_fallback',
+      `Handled revision outcome cleanly (Got: ${revRound.preparationSummary.verificationOutcome})`
+    );
+
+    // 36b: Deterministic leakage check catches answer in hint
+    const leakCheck = runDeterministicQuestionChecks({
+      answer: 'Death Note',
+      aliases: [],
+      hints: [
+        { stage: 1, label: 'C1', text: 'In Death Note, Light finds a book.', isSpoiler: false },
+        { stage: 2, label: 'C2', text: 'Psychological thriller.', isSpoiler: false }
+      ],
+      distractors: ['A', 'B', 'C']
+    });
+    assert(leakCheck.valid === false && leakCheck.issues.some(i => i.includes('Answer leakage')), 'Deterministic check blocks answer leakage in hints');
+  } catch (err) {
+    assert(false, `Test 36 failed with error: ${err.message}`);
+  }
+
+  console.log('\n-----------------------------------------------------');
+
+  // Test 37: Deep Cut Offline Limitation & Missing Credentials Fallback
+  console.log('Test 37: Deep Cut Offline Limitation & Missing Credentials Fallback');
+  try {
+    const coreFanOffline = await prepareChallengeRound({
+      mode: 'deep_cut',
+      difficulty: 'core_fan',
+      deps: {
+        hasGeminiKey: () => false,
+        fetchAniListCharacterPool: async () => []
+      }
+    });
+    assert(coreFanOffline.unavailable === true, 'Honestly reports Core Fan unavailable when live AniList supporting data is unreachable');
+    assert(coreFanOffline.limitationNote.includes('Core Fan'), 'Explains Core Fan data limitation');
+
+    const staticFallback = await prepareChallengeRound({
+      mode: 'guess_anime',
+      difficulty: 'casual',
+      deps: { hasGeminiKey: () => false }
+    });
+    assert(staticFallback.preparationSummary.executionMode === 'static_verified', 'Labels offline challenge honestly as static_verified');
+  } catch (err) {
+    assert(false, `Test 37 failed with error: ${err.message}`);
+  }
+
+  console.log('\n-----------------------------------------------------');
+
+  // Test 38: Round Token Replay Protection & No Post-Reveal Score Awards
+  console.log('Test 38: Round Token Replay Protection & No Post-Reveal Score Awards');
+  try {
+    const started = await prepareChallengeRound({
+      mode: 'guess_anime',
+      difficulty: 'casual',
+      deps: { hasGeminiKey: () => false }
+    });
+    const tokenV1 = started.roundToken;
+    assert(started.challengePublic.scoringIntegrity === 'casual_stateless_replayable', 'Explicitly labels scoringIntegrity as casual_stateless_replayable');
+
+    const hintRes = processChallengeAction({ roundToken: tokenV1, action: 'hint' });
+    const tokenV2 = hintRes.data.roundToken;
+    assert(hintRes.status === 200, 'Hint action advances round token');
+
+    // Replay older tokenV1 -> must be rejected in-process
+    const replayHint = processChallengeAction({ roundToken: tokenV1, action: 'guess', guess: 'Death Note' });
+    assert(replayHint.status === 409 && replayHint.staleToken === true, `Rejects replayed stale tokenV1 (Got status: ${replayHint.status})`);
+
+    // Enable choices & wrong guess & reveal
+    const mcRes = processChallengeAction({ roundToken: tokenV2, action: 'enable_choices' });
+    const revealRes = processChallengeAction({ roundToken: mcRes.data.roundToken, action: 'reveal' });
+    assert(revealRes.data.revealed === true && revealRes.data.correct === false && revealRes.data.scoreAwarded === 0, 'Revealed round marks correct=false and awards 0 pts');
+
+    // Replay any token after reveal -> rejected as completed
+    const postRevealGuess = processChallengeAction({ roundToken: revealRes.data.roundToken, action: 'guess', guess: revealRes.data.answerSummary.title });
+    assert(postRevealGuess.status === 409 && postRevealGuess.completed === true, 'Blocks guess after round has been revealed/completed');
+  } catch (err) {
+    assert(false, `Test 38 failed with error: ${err.message}`);
+  }
+
+  console.log('\n-----------------------------------------------------');
+
+  // Test 39: Strict GAME_TOKEN_SECRET Requirement in Production
+  console.log('Test 39: Strict GAME_TOKEN_SECRET Requirement in Production');
+  const origEnv = process.env.NODE_ENV;
+  const origSecret = process.env.GAME_TOKEN_SECRET;
+  const origGemini = process.env.GEMINI_API_KEY;
+  try {
+    process.env.NODE_ENV = 'production';
+    delete process.env.GAME_TOKEN_SECRET;
+    process.env.GEMINI_API_KEY = 'AIzaSyDummyKeyForTestOnly123456789';
+
+    const prodNoSecret = await prepareChallengeRound({
+      mode: 'guess_anime',
+      difficulty: 'casual',
+      deps: { hasGeminiKey: () => false }
+    });
+    assert(prodNoSecret.unavailable === true, 'Returns unavailable=true in production when GAME_TOKEN_SECRET is missing');
+    assert(prodNoSecret.preparationSummary.verificationOutcome === 'missing_game_token_secret', 'Reports missing_game_token_secret honestly without falling back to GEMINI_API_KEY');
+
+    const actionNoSecret = processChallengeAction({ roundToken: 'a.b.c', action: 'guess', guess: 'Steins;Gate' });
+    assert(actionNoSecret.status === 503, 'Rejects challenge actions with HTTP 503 when GAME_TOKEN_SECRET is missing in production');
+  } catch (err) {
+    assert(false, `Test 39 failed with error: ${err.message}`);
+  } finally {
+    process.env.NODE_ENV = origEnv;
+    if (origSecret !== undefined) process.env.GAME_TOKEN_SECRET = origSecret;
+    else delete process.env.GAME_TOKEN_SECRET;
+    if (origGemini !== undefined) process.env.GEMINI_API_KEY = origGemini;
+    else delete process.env.GEMINI_API_KEY;
+  }
+
+  console.log('\n-----------------------------------------------------');
+
+  // Test 40: Evidence Verifier Receives Source Evidence
+  console.log('Test 40: Evidence Verifier Receives Source Evidence');
+  try {
+    let verifierSawSourceEvidence = false;
+    await prepareChallengeRound({
+      mode: 'guess_anime',
+      difficulty: 'casual',
+      deps: {
+        hasGeminiKey: () => true,
+        callGemini: async (prompt, opts) => {
+          if (opts.stage === 'gameCurator') {
+            return JSON.stringify({
+              hints: [
+                { stage: 1, label: 'Clue 1', text: 'Released in the late 2000s or 2010s.' },
+                { stage: 2, label: 'Clue 2', text: 'High-stakes thriller.' }
+              ]
+            });
+          }
+          if (opts.stage === 'gameVerifier') {
+            verifierSawSourceEvidence = prompt.includes('Source Evidence:');
+            return JSON.stringify({ approved: true, feedback: 'Grounded in source evidence.' });
+          }
+          return '{}';
+        }
+      }
+    });
+    assert(verifierSawSourceEvidence === true, 'Evidence Verifier prompt includes supplied Source Evidence');
+  } catch (err) {
+    assert(false, `Test 40 failed with error: ${err.message}`);
   }
 
   if (capturedRevisionTrace) {

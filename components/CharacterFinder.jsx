@@ -1,6 +1,7 @@
 // components/CharacterFinder.jsx
 import React, { useState } from 'react';
 import { User, Search, ExternalLink, ArrowRight, Sparkles } from 'lucide-react';
+import { LOCAL_POSTER_FALLBACK, handleImageFallback } from '../lib/image-fallback';
 
 const EXAMPLE_CHARACTER_QUERIES = [
   "Mad scientist in lab coat talking on cellphone",
@@ -150,7 +151,8 @@ export default function CharacterFinder({ onSelectAnimeFromCharacter }) {
                 <div style={{ display: 'flex', gap: '0.75rem', marginBottom: '0.75rem' }}>
                   <div style={{ position: 'relative' }}>
                     <img
-                      src={char.image || char.posterUrl || 'https://via.placeholder.com/100x140?text=Character'}
+                      src={char.image || char.posterUrl || LOCAL_POSTER_FALLBACK}
+                      onError={handleImageFallback}
                       alt={`Portrait of ${char.name}`}
                       style={{
                         width: '70px',

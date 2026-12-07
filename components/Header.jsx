@@ -6,12 +6,36 @@ export default function Header({
   currentMode,
   onSelectMode,
   isDemoMode,
-  providerStatus = 'missing_credentials',
+  providerStatus = 'idle',
   geminiDiagnostics = null
 }) {
   const [showDiagModal, setShowDiagModal] = useState(false);
 
   const renderStatusBadge = () => {
+    if (providerStatus === 'idle') {
+      return (
+        <span
+          className="badge badge-demo"
+          data-testid="provider-status-badge"
+          style={{ background: 'rgba(148, 163, 184, 0.12)', color: 'var(--text-secondary)', border: '1px solid var(--border-subtle)' }}
+          title="Submit a search to establish live AI or catalog grounding status"
+        >
+          Ready — AI & Catalog Grounding Standby
+        </span>
+      );
+    }
+    if (providerStatus === 'request_failed') {
+      return (
+        <span
+          className="badge badge-warning"
+          data-testid="provider-status-badge"
+          style={{ background: 'var(--danger-bg)', color: 'var(--danger-text)', border: '1px solid var(--danger-border)' }}
+          title="The most recent search request failed"
+        >
+          Request Failed — No Active Results
+        </span>
+      );
+    }
     if (providerStatus === 'ai_success') {
       const activeModel = geminiDiagnostics?.activeModel || 'gemini-2.5-flash';
       return (
@@ -229,10 +253,10 @@ export default function Header({
         <button
           className={`nav-tab ${currentMode === 'mystery' ? 'active' : ''}`}
           onClick={() => onSelectMode('mystery')}
-          aria-label="Mystery Mode"
+          aria-label="Anime Challenges"
         >
           <HelpCircle size={15} />
-          Mystery Mode
+          Anime Challenges
         </button>
 
         <button

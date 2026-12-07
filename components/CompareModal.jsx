@@ -1,6 +1,7 @@
 // components/CompareModal.jsx
 import React, { useEffect } from 'react';
 import { X, HelpCircle, Check, AlertCircle, Sparkles, ExternalLink } from 'lucide-react';
+import { LOCAL_POSTER_FALLBACK, handleImageFallback } from '../lib/image-fallback';
 
 export default function CompareModal({ comparisonData, onClose, onConfirmCandidate }) {
   useEffect(() => {
@@ -104,7 +105,8 @@ export default function CompareModal({ comparisonData, onClose, onConfirmCandida
           >
             <div style={{ display: 'flex', gap: '0.9rem', marginBottom: '0.85rem' }}>
               <img
-                src={anime1.posterUrl || 'https://via.placeholder.com/150x215?text=No+Poster'}
+                src={anime1.posterUrl || LOCAL_POSTER_FALLBACK}
+                onError={handleImageFallback}
                 alt={anime1.title}
                 style={{
                   width: '90px',
@@ -164,7 +166,8 @@ export default function CompareModal({ comparisonData, onClose, onConfirmCandida
           >
             <div style={{ display: 'flex', gap: '0.9rem', marginBottom: '0.85rem' }}>
               <img
-                src={anime2.posterUrl || 'https://via.placeholder.com/150x215?text=No+Poster'}
+                src={anime2.posterUrl || LOCAL_POSTER_FALLBACK}
+                onError={handleImageFallback}
                 alt={anime2.title}
                 style={{
                   width: '90px',

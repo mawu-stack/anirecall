@@ -1,5 +1,5 @@
 // components/CandidateList.jsx
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   Check,
   X,
@@ -14,9 +14,11 @@ import {
   Info
 } from 'lucide-react';
 import DetailDrawer from './DetailDrawer';
+import { LOCAL_POSTER_FALLBACK, handleImageFallback } from '../lib/image-fallback';
 
 export default function CandidateList({
   candidates = [],
+  searchSessionId = 0,
   onConfirmCandidate,
   onExcludeCandidate,
   onRefineCandidate,
@@ -27,6 +29,13 @@ export default function CandidateList({
   const [selectedForCompare, setSelectedForCompare] = useState([]);
   const [revealedSpoilers, setRevealedSpoilers] = useState({});
   const [activeDrawerAnime, setActiveDrawerAnime] = useState(null);
+
+  // Reset comparison selections, open drawer, and spoiler state when starting a new search
+  useEffect(() => {
+    setSelectedForCompare([]);
+    setRevealedSpoilers({});
+    setActiveDrawerAnime(null);
+  }, [searchSessionId]);
 
   const getUid = (c) => c?.uid || `${c?.source || 'anilist'}:${c?.id}`;
 
@@ -218,27 +227,25 @@ export default function CandidateList({
                     position: 'relative'
                   }}
                 >
-                  <div
+                  <button
+                    type="button"
                     style={{
                       position: 'relative',
                       overflow: 'hidden',
                       borderRadius: 'var(--radius-md)',
-                      cursor: 'pointer'
+                      cursor: 'pointer',
+                      border: 'none',
+                      padding: 0,
+                      width: '100%',
+                      display: 'block',
+                      background: 'transparent'
                     }}
                     onClick={() => setActiveDrawerAnime(cand)}
-                    title="Click to view full anime details and characters"
-                    role="button"
-                    tabIndex={0}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' || e.key === ' ') {
-                        e.preventDefault();
-                        setActiveDrawerAnime(cand);
-                      }
-                    }}
+                    title="View full anime details and characters"
                     aria-label={`View full details for ${cand.title}`}
                   >
                     <img
-                      src={cand.posterUrl || 'https://via.placeholder.com/225x320?text=No+Poster'}
+                      src={cand.posterUrl || LOCAL_POSTER_FALLBACK}
                       alt={`Poster artwork for ${cand.title}`}
                       style={{
                         width: '100%',
@@ -250,12 +257,10 @@ export default function CandidateList({
                         transition: 'transform 0.25s ease'
                       }}
                       loading="lazy"
-                      onError={(e) => {
-                        e.currentTarget.src = 'https://via.placeholder.com/225x320?text=Poster';
-                      }}
+                      onError={handleImageFallback}
                     />
                     {/* Hover Overlay Hint */}
-                    <div
+                    <span
                       style={{
                         position: 'absolute',
                         inset: 0,
@@ -275,8 +280,8 @@ export default function CandidateList({
                     >
                       <Maximize2 size={18} />
                       <span>View Details</span>
-                    </div>
-                  </div>
+                    </span>
+                  </button>
 
                   {/* Verified source link */}
                   {cand.sourceUrl && (
@@ -316,17 +321,24 @@ export default function CandidateList({
                     }}
                   >
                     <div>
-                      <h3
-                        style={{
-                          fontSize: '1.25rem',
-                          fontWeight: 800,
-                          color: 'var(--text-primary)',
-                          margin: 0,
-                          cursor: 'pointer'
-                        }}
-                        onClick={() => setActiveDrawerAnime(cand)}
-                      >
-                        {cand.title}
+                      <h3 style={{ margin: 0 }}>
+                        <button
+                          type="button"
+                          onClick={() => setActiveDrawerAnime(cand)}
+                          style={{
+                            fontSize: '1.25rem',
+                            fontWeight: 800,
+                            color: 'var(--text-primary)',
+                            background: 'transparent',
+                            border: 'none',
+                            padding: 0,
+                            margin: 0,
+                            cursor: 'pointer',
+                            textAlign: 'left'
+                          }}
+                        >
+                          {cand.title}
+                        </button>
                       </h3>
                       {cand.englishTitle && cand.englishTitle !== cand.title && (
                         <p style={{ fontSize: '0.82rem', color: 'var(--text-muted)', margin: '0.15rem 0 0' }}>

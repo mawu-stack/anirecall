@@ -1,5 +1,6 @@
 // components/DetailDrawer.jsx
 import React, { useEffect, useState, useRef } from 'react';
+import { LOCAL_POSTER_FALLBACK, handleImageFallback } from '../lib/image-fallback';
 import {
   X,
   Check,
@@ -160,7 +161,8 @@ export default function DetailDrawer({
             }}
           >
             <img
-              src={anime.posterUrl || 'https://via.placeholder.com/150x215?text=No+Poster'}
+              src={anime.posterUrl || LOCAL_POSTER_FALLBACK}
+              onError={handleImageFallback}
               alt={anime.title}
               style={{
                 width: '95px',
