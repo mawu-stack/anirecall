@@ -1234,7 +1234,7 @@ async function runUnitTests() {
     });
     assert(revRound.preparationSummary.revisionCount === 1, 'Game Curator performed 1 revision');
     assert(
-      revRound.preparationSummary.verificationOutcome === 'revised_and_approved' || revRound.preparationSummary.verificationOutcome === 'discarded_fallback',
+      revRound.preparationSummary.verificationOutcome === 'revised_and_det_checked' || revRound.preparationSummary.verificationOutcome === 'discarded_fallback',
       `Handled revision outcome cleanly (Got: ${revRound.preparationSummary.verificationOutcome})`
     );
 

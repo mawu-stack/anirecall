@@ -86,24 +86,56 @@ Developed as a university software engineering project combining natural languag
 - Transparently distinguishes exact-frame matching from broader visual interpretation.
 - Privacy guaranteed: Images are processed in-memory and **never stored**.
 
-### 12. Mystery Guessing Game
-- Progressive 5-stage guessing game with hints ranging from production era to scene quotes and shielded spoilers.
+### 12. Anime Challenges (Mystery Mode)
+- Three challenge modes: **Guess the Anime**, **Guess the Character** (real AniList portraits), and **Core Fan Deep Cut**.
+- Encrypted stateless round tokens (`GAME_TOKEN_SECRET`), progressive hints, multiple-choice unlock, and spoiler/answer-leakage checks.
+- Casual stateless scoring (`casual_stateless_replayable`) with transparent round-preparation activity logs distinguishing Quiz Curator, Deterministic Check, AI Evidence Verifier, and Static Verified fallback.
 
 ---
 
 ## 🛠️ Architecture & Technology Stack
+
+```mermaid
+flowchart LR
+    U[User Query / Challenge] --> API[Next.js API Routes]
+    API -->|"Recall: Exact Title"| CAT[AniList / Jikan / Curated Catalog]
+    API -->|"Recall: Plot Search"| INT[Interpreter]
+    INT --> RES[Researcher]
+    RES --> CAT
+    CAT --> REV[Reviewer]
+    REV -->|"revise + feedback"| RES
+    REV -->|"accept / ask_user / round_limit"| UI[Results + Agent Activity]
+    API -->|"Challenges"| CUR[Quiz Curator]
+    CUR --> DET[Deterministic Spoiler & Leakage Check]
+    DET -->|"pass"| VER[AI Evidence Verifier]
+    DET -->|"fail -> revise"| CUR
+    API -->|"Fallback / No Key / 429"| STAT[Curated 45-Anime Catalog / Static Challenges]
+```
 
 | Layer | Technology | Details |
 | :--- | :--- | :--- |
 | **Framework** | Next.js 14 (Pages Router) | React 18, Server-Side API Routes |
 | **Styling** | Custom Responsive CSS | Dark charcoal/navy `#0B0F19`, violet `#8B5CF6`, cyan `#06B6D4` accents |
 | **Icons** | Lucide React | Accessible, lightweight SVG iconography |
-| **AI Agent** | Tool-Using Workflow | Clue extractor, query builder, catalog search, candidate grounder, follow-up generator |
-| **AI Provider** | Google Gemini (Optional) | `gemini-1.5-flash` with structured JSON tool-use via `GEMINI_API_KEY` |
+| **AI Agent** | Multi-Agent Search–Review–Revision | Interpreter, Researcher, Reviewer + Challenge Curator, Deterministic Check, AI Evidence Verifier |
+| **AI Provider** | Google Gemini (Optional) | `gemini-2.5-flash` (configurable via `GEMINI_MODEL`) with structured JSON tool-use via `GEMINI_API_KEY` |
 | **Catalog APIs**| AniList GraphQL + Jikan v4 | Live anime metadata, characters, posters, and external URLs |
-| **Offline Fallback**| Curated Fixture Catalog | 27 verified classic and contemporary anime across all genres |
+| **Offline Fallback**| Curated Fixture Catalog | 45 verified classic and contemporary anime across all genres |
+| **Challenge Security**| AES-256-GCM Round Tokens | Configured via `GAME_TOKEN_SECRET` (stateless/replayable casual scoring) |
 | **Screenshot Engine**| Trace.moe API | Exact anime frame search |
 | **Storage** | Client-Side LocalStorage | Zero-tracking, zero-server privacy architecture |
+
+---
+
+## 📊 Evaluation & Sanitized Logs
+- Baseline (`midterm-baseline` @ `f9839ed`) vs. Final offline comparison & mocked multi-agent revision results: [report/evaluation-results.json](report/evaluation-results.json)
+- Sanitized production smoke results (`c78aa83`) separating live AI, deterministic checks, static questions, and mocked tests: [report/production-smoke-results.json](report/production-smoke-results.json)
+
+---
+
+## 👥 Contributor Responsibilities
+- **Mawutorwu Klu:** _Pending team confirmation._
+- **Skythen Therlonge:** _Pending team confirmation._
 
 ---
 

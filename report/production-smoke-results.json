@@ -1,0 +1,75 @@
+{
+  "metadata": {
+    "deploymentUrl": "https://anirecall.vercel.app",
+    "deployedCommit": "c78aa83",
+    "midtermBaselineTag": "midterm-baseline",
+    "midtermBaselineCommit": "f9839ed",
+    "evidenceSource": "Sanitized production smoke checks against deployed commit c78aa83 (reused without additional model calls)",
+    "localAttributionFixStatus": "Fixed locally in lib/challenge-engine.js, components/MysteryMode.jsx, and scripts/run-unit-tests.js; not yet redeployed."
+  },
+  "evidenceCategories": {
+    "live_ai": [
+      {
+        "check": "Guess the Character (round preparation + portrait)",
+        "mode": "ai_curated",
+        "revisionCount": 1,
+        "imageKind": "character_portrait",
+        "imageSource": "Character portrait via AniList",
+        "hasPlaintextAnswerField": false,
+        "aiVerifierExecuted": false,
+        "deterministicGuardExecuted": true,
+        "attributionCorrection": "On c78aa83, runDeterministicQuestionChecks rejected the initial Curator output for spoiler keywords ('killed', 'ending'), so the AI Evidence Verifier (gameVerifier) was skipped. The Curator revision was validated only by deterministic spoiler/leakage checks. In c78aa83, the trace UI mislabeled this as 'verifier' / 'Revised clues passed deterministic & evidence checks.'; local uncommitted fixes now separate 'deterministic_guard' (Deterministic Check) from 'ai_verifier' (AI Evidence Verifier)."
+      },
+      {
+        "check": "Story Search ('A walrus taxi driver...')",
+        "configuredModel": "gemini-2.5-flash",
+        "latencyMs": 9113,
+        "executionMode": "fallback",
+        "upstreamDiagnostic": "429 RATE_LIMITED (Gemini upstream quota/rate limit)",
+        "roundsCompleted": 1,
+        "traceEventCount": 16,
+        "topResult": "Odd Taxi"
+      }
+    ],
+    "deterministic_checks": [
+      {
+        "check": "Exact Title Lookup ('Cowboy Bebop')",
+        "latencyMs": 1344,
+        "executionMode": "direct_catalog_lookup",
+        "stopReason": "exact_title_lookup",
+        "topResult": "Cowboy Bebop"
+      },
+      {
+        "check": "Character Challenge Spoiler/Leakage Guard",
+        "trigger": "Rejected initial Curator clues containing spoiler keywords ('killed', 'ending') and validated revised clues deterministically without calling gameVerifier."
+      }
+    ],
+    "static_questions": [
+      {
+        "check": "Guess the Anime (round start, hint2, wrong guess, reveal)",
+        "sourceMode": "static_verified",
+        "hasRoundToken": true,
+        "scoringIntegrity": "casual_stateless_replayable",
+        "hasPlaintextAnswerField": false,
+        "hint2Revealed": true,
+        "wrongGuessTracked": true,
+        "attemptsUsedAfterWrongGuess": 1,
+        "revealTitle": "Bleach",
+        "revealPoints": 0,
+        "revealCorrect": false
+      },
+      {
+        "check": "Core Fan Deep Cut (round start + portrait)",
+        "sourceMode": "static_verified",
+        "hasRoundToken": true,
+        "hasPortraitUrl": true
+      }
+    ],
+    "mocked_tests": [
+      {
+        "suite": "npm run test:unit",
+        "scope": "Deterministic offline search, multi-agent loop with mocked Gemini responses, challenge token encryption/anti-leakage, and verifier attribution assertions."
+      }
+    ]
+  }
+}

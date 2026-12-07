@@ -478,11 +478,19 @@ export default function MysteryMode({ onSelectAnime }) {
 
             {showPrepDetails && (
               <div id="challenge-prep-details" style={{ padding: '0.55rem 0.85rem 0.75rem', borderTop: '1px solid var(--border-subtle)', fontSize: '0.76rem', color: 'var(--text-secondary)' }}>
-                {(prepSummary.events || []).map((ev, i) => (
-                  <div key={i} style={{ marginBottom: '0.25rem' }}>
-                    <strong>{ev.role}:</strong> {ev.outcome}
-                  </div>
-                ))}
+                {(prepSummary.events || []).map((ev, i) => {
+                  const roleMap = {
+                    curator: 'Quiz Curator',
+                    ai_verifier: 'AI Evidence Verifier',
+                    deterministic_guard: 'Deterministic Check',
+                    verifier: 'Deterministic Check'
+                  };
+                  return (
+                    <div key={i} style={{ marginBottom: '0.25rem' }}>
+                      <strong>{roleMap[ev.role] || ev.role}:</strong> {ev.outcome}
+                    </div>
+                  );
+                })}
               </div>
             )}
           </div>

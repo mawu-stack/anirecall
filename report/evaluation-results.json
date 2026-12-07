@@ -1,0 +1,269 @@
+{
+  "generatedAt": "2026-12-07T21:14:03.134Z",
+  "baselineCommit": "f9839ed (tag: midterm-baseline)",
+  "finalCommit": "c78aa83 (plus verifier-attribution fix)",
+  "environment": "Offline deterministic + mocked (sandboxed, no GEMINI_API_KEY, no live network)",
+  "commandsExecuted": [
+    "npm run test:unit",
+    "npm run build",
+    "node scripts/verify-agent-activity-ui.js",
+    "node verify-final-local.mjs"
+  ],
+  "offlineComparisons": [
+    {
+      "caseId": "case_1_plot_steins_gate",
+      "label": "Recognizable Plot (Steins;Gate)",
+      "baseline": {
+        "caseId": "case_1_plot_steins_gate",
+        "label": "Recognizable Plot (Steins;Gate)",
+        "topCandidate": "Steins;Gate",
+        "topMatchCorrect": true,
+        "candidateCount": 4,
+        "unsupportedClaims": 0,
+        "conflicts": 0,
+        "hasFollowUp": false,
+        "followUpIncludesNeither": false,
+        "providerStatus": "missing_credentials",
+        "executionMode": "n/a (pre-trace)",
+        "stopReason": "n/a (pre-trace)",
+        "roundsCompleted": 1,
+        "toolCalls": 4,
+        "elapsedMs": 97
+      },
+      "final": {
+        "caseId": "case_1_plot_steins_gate",
+        "label": "Recognizable Plot (Steins;Gate)",
+        "topCandidate": "Steins;Gate",
+        "topMatchCorrect": true,
+        "candidateCount": 2,
+        "unsupportedClaims": 0,
+        "conflicts": 0,
+        "hasFollowUp": false,
+        "followUpIncludesNeither": false,
+        "providerStatus": "missing_credentials",
+        "executionMode": "fallback",
+        "stopReason": "missing_credentials",
+        "roundsCompleted": 1,
+        "toolCalls": 12,
+        "elapsedMs": 31
+      }
+    },
+    {
+      "caseId": "case_2_ambiguous_thriller",
+      "label": "Ambiguous Query (Follow-Up)",
+      "baseline": {
+        "caseId": "case_2_ambiguous_thriller",
+        "label": "Ambiguous Query (Follow-Up)",
+        "topCandidate": "Death Note",
+        "topMatchCorrect": true,
+        "candidateCount": 4,
+        "unsupportedClaims": 0,
+        "conflicts": 0,
+        "hasFollowUp": true,
+        "followUpIncludesNeither": false,
+        "providerStatus": "missing_credentials",
+        "executionMode": "n/a (pre-trace)",
+        "stopReason": "n/a (pre-trace)",
+        "roundsCompleted": 1,
+        "toolCalls": 4,
+        "elapsedMs": 21
+      },
+      "final": {
+        "caseId": "case_2_ambiguous_thriller",
+        "label": "Ambiguous Query (Follow-Up)",
+        "topCandidate": "Death Note",
+        "topMatchCorrect": true,
+        "candidateCount": 3,
+        "unsupportedClaims": 0,
+        "conflicts": 0,
+        "hasFollowUp": true,
+        "followUpIncludesNeither": true,
+        "providerStatus": "missing_credentials",
+        "executionMode": "fallback",
+        "stopReason": "missing_credentials",
+        "roundsCompleted": 1,
+        "toolCalls": 12,
+        "elapsedMs": 21
+      }
+    },
+    {
+      "caseId": "case_3_refinement_curated",
+      "label": "Curated Clue Refinement (Persistence)",
+      "baseline": {
+        "caseId": "case_3_refinement_curated",
+        "label": "Curated Clue Refinement (Persistence)",
+        "topCandidate": "Steins;Gate",
+        "topMatchCorrect": true,
+        "candidateCount": 1,
+        "unsupportedClaims": 0,
+        "conflicts": 0,
+        "hasFollowUp": false,
+        "followUpIncludesNeither": false,
+        "providerStatus": "refinement_curated",
+        "executionMode": "n/a (pre-trace)",
+        "stopReason": "n/a (pre-trace)",
+        "roundsCompleted": 1,
+        "toolCalls": 4,
+        "elapsedMs": 5
+      },
+      "final": {
+        "caseId": "case_3_refinement_curated",
+        "label": "Curated Clue Refinement (Persistence)",
+        "topCandidate": "Steins;Gate",
+        "topMatchCorrect": true,
+        "candidateCount": 1,
+        "unsupportedClaims": 0,
+        "conflicts": 0,
+        "hasFollowUp": false,
+        "followUpIncludesNeither": false,
+        "providerStatus": "refinement_curated",
+        "executionMode": "curated_refinement",
+        "stopReason": "missing_credentials",
+        "roundsCompleted": 1,
+        "toolCalls": 11,
+        "elapsedMs": 5
+      }
+    },
+    {
+      "caseId": "case_4_exact_title",
+      "label": "Exact Title Lookup (Cowboy Bebop)",
+      "baseline": {
+        "caseId": "case_4_exact_title",
+        "label": "Exact Title Lookup (Cowboy Bebop)",
+        "topCandidate": "Cowboy Bebop",
+        "topMatchCorrect": true,
+        "candidateCount": 1,
+        "unsupportedClaims": 0,
+        "conflicts": 0,
+        "hasFollowUp": false,
+        "followUpIncludesNeither": false,
+        "providerStatus": "exact_title_lookup",
+        "executionMode": "n/a (pre-trace)",
+        "stopReason": "n/a (pre-trace)",
+        "roundsCompleted": 1,
+        "toolCalls": 4,
+        "elapsedMs": 5
+      },
+      "final": {
+        "caseId": "case_4_exact_title",
+        "label": "Exact Title Lookup (Cowboy Bebop)",
+        "topCandidate": "Cowboy Bebop",
+        "topMatchCorrect": true,
+        "candidateCount": 1,
+        "unsupportedClaims": 0,
+        "conflicts": 0,
+        "hasFollowUp": false,
+        "followUpIncludesNeither": false,
+        "providerStatus": "exact_title_lookup",
+        "executionMode": "direct_catalog_lookup",
+        "stopReason": "exact_title_lookup",
+        "roundsCompleted": 1,
+        "toolCalls": 2,
+        "elapsedMs": 5
+      }
+    },
+    {
+      "caseId": "case_5_nonsensical",
+      "label": "Nonsensical / No-Match Query",
+      "baseline": {
+        "caseId": "case_5_nonsensical",
+        "label": "Nonsensical / No-Match Query",
+        "topCandidate": null,
+        "topMatchCorrect": true,
+        "candidateCount": 0,
+        "unsupportedClaims": 0,
+        "conflicts": 0,
+        "hasFollowUp": false,
+        "followUpIncludesNeither": false,
+        "providerStatus": "missing_credentials",
+        "executionMode": "n/a (pre-trace)",
+        "stopReason": "n/a (pre-trace)",
+        "roundsCompleted": 1,
+        "toolCalls": 4,
+        "elapsedMs": 9
+      },
+      "final": {
+        "caseId": "case_5_nonsensical",
+        "label": "Nonsensical / No-Match Query",
+        "topCandidate": null,
+        "topMatchCorrect": true,
+        "candidateCount": 0,
+        "unsupportedClaims": 0,
+        "conflicts": 0,
+        "hasFollowUp": false,
+        "followUpIncludesNeither": false,
+        "providerStatus": "missing_credentials",
+        "executionMode": "fallback",
+        "stopReason": "missing_credentials",
+        "roundsCompleted": 1,
+        "toolCalls": 10,
+        "elapsedMs": 10
+      }
+    }
+  ],
+  "mockedMultiAgentRevision": {
+    "supportedInBaseline": false,
+    "supportedInFinal": true,
+    "topCandidate": "Baccano!",
+    "roundsCompleted": 2,
+    "stopReason": "accepted",
+    "executionMode": "multi_agent_ai",
+    "elapsedMs": 4
+  },
+  "liveComparisonSummary": {
+    "note": "Reused from verified production smoke runs on https://anirecall.vercel.app (no extra model calls consumed).",
+    "baselineProduction_f9839ed": {
+      "baccanoQuery": {
+        "providerStatus": "ai_success",
+        "model": "gemini-flash-lite-latest",
+        "topCandidate": "Baccano!",
+        "rounds": 1,
+        "reviewLoop": false
+      }
+    },
+    "finalProduction_c78aa83": {
+      "exactTitleLookup": {
+        "executionMode": "direct_catalog_lookup",
+        "topCandidate": "Cowboy Bebop",
+        "elapsedMs": 1344,
+        "status": "verified"
+      },
+      "ambiguousLiveRevision_18a78dd": {
+        "executionMode": "multi_agent_ai",
+        "model": "gemini-flash-lite-latest",
+        "roundsCompleted": 2,
+        "stopReason": "round_limit_reached",
+        "elapsedMs": 9630,
+        "topCandidate": "After-school Hanako-kun"
+      },
+      "guessTheCharacter_c78aa83": {
+        "executionMode": "ai_curated",
+        "verificationOutcome": "revised_and_approved (corrected: deterministic check rejected spoiler keywords -> Curator revised -> deterministic check passed; AI Evidence Verifier did not execute)",
+        "revisionCount": 1,
+        "realPortrait": true
+      },
+      "guessTheAnime_c78aa83": {
+        "executionMode": "static_verified",
+        "revealedTitle": "Bleach",
+        "preRevealLeakage": false
+      },
+      "deepCutCoreFan_c78aa83": {
+        "executionMode": "static_verified",
+        "realPortrait": true,
+        "preRevealLeakage": false
+      },
+      "storySearch_c78aa83": {
+        "executionMode": "fallback",
+        "stopReason": "rate_limited",
+        "topCandidate": "Odd Taxi",
+        "elapsedMs": 9113,
+        "note": "Upstream Gemini HTTP 429; recovered via fixture catalog"
+      }
+    }
+  },
+  "limitations": [
+    "Local offline comparisons run without live Gemini or AniList network access.",
+    "Live Gemini free-tier rate limits (HTTP 429) caused fallback_static / fallback on some consecutive production smoke requests.",
+    "Stateless encrypted round tokens prevent tampering and in-process replay, but cross-instance serverless replay cannot be prevented without a durable store (scores/streaks are casual)."
+  ]
+}
