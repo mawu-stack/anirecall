@@ -15,6 +15,7 @@ import VisualExamples from '../components/VisualExamples';
 import VisualClueHelper from '../components/VisualClueHelper';
 import CelebrationModal from '../components/CelebrationModal';
 import RefineModal from '../components/RefineModal';
+import AgentActivity from '../components/AgentActivity';
 import Footer from '../components/Footer';
 
 export default function Home() {
@@ -31,6 +32,7 @@ export default function Home() {
   const [isDemoMode, setIsDemoMode] = useState(true);
   const [providerStatus, setProviderStatus] = useState('missing_credentials');
   const [geminiDiagnostics, setGeminiDiagnostics] = useState(null);
+  const [collaborationTrace, setCollaborationTrace] = useState(null);
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
 
@@ -132,6 +134,7 @@ export default function Home() {
     setFollowUpQuestion(null);
     setComparisonData(null);
     setReasoningSummary('');
+    setCollaborationTrace(null);
     setErrorMessage('');
 
     if (q.trim()) {
@@ -179,6 +182,9 @@ export default function Home() {
 
     setIsLoading(true);
     setErrorMessage('');
+    if (isNewSearch) {
+      setCollaborationTrace(null);
+    }
 
     try {
       const res = await fetch('/api/agent/recall', {
@@ -215,14 +221,17 @@ export default function Home() {
         if (json.data.geminiDiagnostics) {
           setGeminiDiagnostics(json.data.geminiDiagnostics);
         }
+        setCollaborationTrace(json.data.collaborationTrace || null);
         if (json.data.answeredCategories) setAnsweredCategories(json.data.answeredCategories);
         if (json.data.previousQuestions) setPreviousQuestions(json.data.previousQuestions);
       } else {
+        setCollaborationTrace(null);
         setErrorMessage(json.error || 'Failed to process memory clues.');
       }
     } catch (err) {
       if (currentReqId === activeRequestIdRef.current) {
         console.error('Search request failed:', err);
+        setCollaborationTrace(null);
         setErrorMessage(err.message || 'Network error communicating with the AniRecall agent.');
       }
     } finally {
@@ -474,8 +483,13 @@ export default function Home() {
               )}
             </section>
 
-            {/* Right Column: Ranked Grounded Results */}
+            {/* Right Column: Ranked Grounded Results & Agent Activity */}
             <section aria-label="Candidate Results">
+              <AgentActivity
+                trace={collaborationTrace}
+                hasActiveSearch={hasActiveSearch}
+                isLoading={isLoading}
+              />
               <CandidateList
                 candidates={candidates}
                 onConfirmCandidate={handleConfirmCandidate}

@@ -571,6 +571,481 @@ async function runUnitTests() {
     assert(false, `Test 22 failed with error: ${err.message}`);
   }
 
+  console.log('\n-----------------------------------------------------');
+
+  // Helper mock catalog records for multi-agent loop tests
+  const MOCK_CATALOG_RECORDS = {
+    'anilist:7701': {
+      id: 7701,
+      uid: 'anilist:7701',
+      source: 'anilist',
+      title: 'Baccano!',
+      englishTitle: 'Baccano!',
+      year: 2007,
+      format: 'TV',
+      genres: ['Action', 'Mystery', 'Supernatural'],
+      tags: ['1930s', 'Train', 'Alchemists', 'Immortals'],
+      scenes: ['Flying Pussyfoot train heist in 1930s America'],
+      synopsis: 'In 1930s America, immortal alchemists, mafiosos, and thieves cross paths aboard the transcontinental train Flying Pussyfoot.'
+    },
+    'anilist:7702': {
+      id: 7702,
+      uid: 'anilist:7702',
+      source: 'anilist',
+      title: '91 Days',
+      englishTitle: '91 Days',
+      year: 2016,
+      format: 'TV',
+      genres: ['Drama', 'Action'],
+      tags: ['Prohibition', 'Mafia'],
+      scenes: ['Prohibition-era gangsters'],
+      synopsis: 'During Prohibition, Avilio seeks revenge on the Vanetti mafia family.'
+    },
+    'anilist:7703': {
+      id: 7703,
+      uid: 'anilist:7703',
+      source: 'anilist',
+      title: 'Unrelated Slice of Life',
+      englishTitle: 'Unrelated Slice of Life',
+      year: 2020,
+      format: 'TV',
+      genres: ['Comedy'],
+      tags: ['School'],
+      scenes: ['Baking bread after school'],
+      synopsis: 'Students run a quiet bakery club.'
+    }
+  };
+
+  // Test 23: Mocked Multi-Agent Loop — Initial Results Accepted (Round 1)
+  console.log('Test 23: Mocked Multi-Agent Loop — Initial Results Accepted (Round 1)');
+  try {
+    const resAccept = await runRecallAgent({
+      query: 'Immortal gangsters and alchemists on the Flying Pussyfoot train in 1930s America',
+      deps: {
+        hasGeminiKey: () => true,
+        getGeminiModel: () => 'mock-gemini-text',
+        callGemini: async (prompt, opts) => {
+          if (opts.stage === 'clueExtraction') {
+            return JSON.stringify([
+              { category: 'character', text: 'Immortal gangsters and alchemists', confidence: 'sure' },
+              { category: 'scene', text: 'Flying Pussyfoot train', confidence: 'sure' },
+              { category: 'setting', text: '1930s America', confidence: 'sure' }
+            ]);
+          }
+          if (opts.stage === 'candidateGeneration') {
+            return JSON.stringify(['Baccano!']);
+          }
+          if (opts.stage === 'candidateReview') {
+            return JSON.stringify({
+              decision: 'accept',
+              candidateUids: ['anilist:7701'],
+              evidenceReferences: ['anilist:7701: Matches Flying Pussyfoot train and 1930s America'],
+              unsupportedOrConflictingClues: [],
+              feedback: 'Top candidate Baccano! matches all core clues.'
+            });
+          }
+          return '[]';
+        },
+        searchAnime: async (q) => q.toLowerCase().includes('baccano') ? [MOCK_CATALOG_RECORDS['anilist:7701']] : [],
+        getAnimeDetails: async (uid) => MOCK_CATALOG_RECORDS[uid] || null
+      }
+    });
+
+    assert(resAccept.providerStatus === 'ai_success', `providerStatus is ai_success (Got: ${resAccept.providerStatus})`);
+    assert(resAccept.collaborationTrace?.executionMode === 'multi_agent_ai', 'executionMode is multi_agent_ai');
+    assert(resAccept.collaborationTrace?.roundsCompleted === 1, `Stopped after 1 round (Got: ${resAccept.collaborationTrace?.roundsCompleted})`);
+    assert(resAccept.collaborationTrace?.stopReason === 'accepted', `stopReason is accepted (Got: ${resAccept.collaborationTrace?.stopReason})`);
+    assert(resAccept.candidates[0]?.uid === 'anilist:7701', 'Top candidate is anilist:7701 (Baccano!)');
+  } catch (err) {
+    assert(false, `Test 23 failed with error: ${err.message}`);
+  }
+
+  console.log('\n-----------------------------------------------------');
+
+  // Test 24: Mocked Multi-Agent Loop — Critique Causes Changed Search & Second Review
+  console.log('Test 24: Mocked Multi-Agent Loop — Critique Causes Changed Search & Second Review');
+  let capturedRevisionTrace = null;
+  try {
+    const searchCalls = [];
+    let reviewCallCount = 0;
+
+    const resRevise = await runRecallAgent({
+      query: 'Immortal gangsters and alchemists on a train called Flying Pussyfoot in 1930s America',
+      deps: {
+        hasGeminiKey: () => true,
+        getGeminiModel: () => 'mock-gemini-text',
+        callGemini: async (prompt, opts) => {
+          if (opts.stage === 'clueExtraction') {
+            return JSON.stringify([
+              { category: 'character', text: 'Immortal gangsters and alchemists', confidence: 'sure' },
+              { category: 'scene', text: 'Flying Pussyfoot train', confidence: 'sure' }
+            ]);
+          }
+          if (opts.stage === 'candidateGeneration') {
+            return JSON.stringify(['91 Days']);
+          }
+          if (opts.stage === 'candidateReview') {
+            reviewCallCount++;
+            if (reviewCallCount === 1) {
+              return JSON.stringify({
+                decision: 'revise',
+                candidateUids: ['anilist:7702'],
+                evidenceReferences: ['anilist:7702: Only matches Prohibition gangsters'],
+                unsupportedOrConflictingClues: ['Flying Pussyfoot train', 'alchemists'],
+                feedback: '91 Days has no verified mention of alchemists or the Flying Pussyfoot train in its synopsis; seeking stronger evidence.'
+              });
+            }
+            return JSON.stringify({
+              decision: 'accept',
+              candidateUids: ['anilist:7701'],
+              evidenceReferences: ['anilist:7701: Matches Flying Pussyfoot train and immortal alchemists'],
+              unsupportedOrConflictingClues: [],
+              feedback: 'Revision succeeded: Baccano! matches all clues.'
+            });
+          }
+          if (opts.stage === 'researcherRevision') {
+            return JSON.stringify({
+              titles: ['Baccano!'],
+              queries: ['Baccano!']
+            });
+          }
+          return '[]';
+        },
+        searchAnime: async (q) => {
+          searchCalls.push(q);
+          if (q.toLowerCase().includes('91 days')) return [MOCK_CATALOG_RECORDS['anilist:7702']];
+          if (q.toLowerCase().includes('baccano')) return [MOCK_CATALOG_RECORDS['anilist:7701']];
+          return [];
+        },
+        getAnimeDetails: async (uid) => MOCK_CATALOG_RECORDS[uid] || null
+      }
+    });
+
+    capturedRevisionTrace = resRevise.collaborationTrace;
+    assert(resRevise.collaborationTrace?.roundsCompleted === 2, `Completed 2 rounds (Got: ${resRevise.collaborationTrace?.roundsCompleted})`);
+    assert(resRevise.collaborationTrace?.stopReason === 'accepted', `stopReason is accepted (Got: ${resRevise.collaborationTrace?.stopReason})`);
+    assert(searchCalls.some(q => q.includes('Baccano!')), 'Revision round executed changed search for Baccano!');
+    assert(resRevise.candidates[0]?.uid === 'anilist:7701', `Top candidate updated to Baccano! (Got: ${resRevise.candidates[0]?.title})`);
+    assert(resRevise.collaborationTrace?.events.some(e => e.role === 'reviewer' && e.round === 1), 'Trace recorded Round 1 Reviewer event');
+    assert(resRevise.collaborationTrace?.events.some(e => e.role === 'researcher' && e.round === 2 && e.action === 'revise_search_strategy'), 'Trace recorded Round 2 Researcher revision');
+    assert(resRevise.collaborationTrace?.events.some(e => e.role === 'reviewer' && e.round === 2), 'Trace recorded Round 2 Reviewer event');
+  } catch (err) {
+    assert(false, `Test 24 failed with error: ${err.message}`);
+  }
+
+  console.log('\n-----------------------------------------------------');
+
+  // Test 25: Mocked Multi-Agent Loop — Revision Remains Unsuccessful & Stops at Limit
+  console.log('Test 25: Mocked Multi-Agent Loop — Revision Unsuccessful & Stops at Round Limit');
+  try {
+    const resLimit = await runRecallAgent({
+      query: 'Obscure nonexistent anime about purple quantum spoons',
+      deps: {
+        hasGeminiKey: () => true,
+        getGeminiModel: () => 'mock-gemini-text',
+        callGemini: async (prompt, opts) => {
+          if (opts.stage === 'clueExtraction') {
+            return JSON.stringify([{ category: 'scene', text: 'Purple quantum spoons', confidence: 'sure' }]);
+          }
+          if (opts.stage === 'candidateGeneration') {
+            return JSON.stringify(['Quantum Spoon']);
+          }
+          if (opts.stage === 'candidateReview') {
+            return JSON.stringify({
+              decision: 'revise',
+              candidateUids: [],
+              evidenceReferences: [],
+              unsupportedOrConflictingClues: ['Purple quantum spoons'],
+              feedback: 'No matching anime found yet; try another query.'
+            });
+          }
+          if (opts.stage === 'researcherRevision') {
+            return JSON.stringify({ titles: ['Spoon Anime'], queries: ['Spoon Anime'] });
+          }
+          return '[]';
+        },
+        searchAnime: async () => [],
+        getAnimeDetails: async () => null
+      }
+    });
+
+    assert(resLimit.collaborationTrace?.roundsCompleted === 2, `Stopped at max 2 rounds (Got: ${resLimit.collaborationTrace?.roundsCompleted})`);
+    assert(resLimit.collaborationTrace?.stopReason === 'round_limit_reached', `stopReason is round_limit_reached (Got: ${resLimit.collaborationTrace?.stopReason})`);
+    assert(resLimit.candidates.length === 0, 'Returned 0 candidates');
+  } catch (err) {
+    assert(false, `Test 25 failed with error: ${err.message}`);
+  }
+
+  console.log('\n-----------------------------------------------------');
+
+  // Test 26: Repeated Identical Query Is Blocked
+  console.log('Test 26: Repeated Identical Query Is Blocked');
+  try {
+    let baccanoSearchCount = 0;
+    const resDup = await runRecallAgent({
+      query: 'Immortal gangsters on Flying Pussyfoot',
+      deps: {
+        hasGeminiKey: () => true,
+        getGeminiModel: () => 'mock-gemini-text',
+        callGemini: async (prompt, opts) => {
+          if (opts.stage === 'clueExtraction') {
+            return JSON.stringify([{ category: 'scene', text: 'Flying Pussyfoot', confidence: 'sure' }]);
+          }
+          if (opts.stage === 'candidateGeneration') {
+            return JSON.stringify(['Baccano!']);
+          }
+          if (opts.stage === 'candidateReview') {
+            return JSON.stringify({
+              decision: baccanoSearchCount === 1 ? 'revise' : 'accept',
+              candidateUids: ['anilist:7701'],
+              evidenceReferences: ['anilist:7701: Flying Pussyfoot'],
+              unsupportedOrConflictingClues: [],
+              feedback: 'Try again'
+            });
+          }
+          if (opts.stage === 'researcherRevision') {
+            // Deliberately propose the exact same query 'Baccano!' from Round 1
+            return JSON.stringify({ titles: ['Baccano!'], queries: ['Baccano!'] });
+          }
+          return '[]';
+        },
+        searchAnime: async (q) => {
+          if (q.toLowerCase() === 'baccano!') baccanoSearchCount++;
+          return q.toLowerCase().includes('baccano') ? [MOCK_CATALOG_RECORDS['anilist:7701']] : [];
+        },
+        getAnimeDetails: async (uid) => MOCK_CATALOG_RECORDS[uid] || null
+      }
+    });
+
+    assert(baccanoSearchCount === 1, `searchAnime called only once for duplicate query "Baccano!" (Count: ${baccanoSearchCount})`);
+    assert(
+      resDup.collaborationTrace?.events.some(e => e.action === 'blocked_duplicate_search'),
+      'Trace recorded blocked_duplicate_search event'
+    );
+  } catch (err) {
+    assert(false, `Test 26 failed with error: ${err.message}`);
+  }
+
+  console.log('\n-----------------------------------------------------');
+
+  // Test 27: Invalid Reviewer Output & Anti-Promotion Safeguard
+  console.log('Test 27: Invalid Reviewer Output & Anti-Promotion Safeguard');
+  try {
+    // 27a: Malformed Reviewer JSON
+    const resMalformed = await runRecallAgent({
+      query: 'Immortal gangsters on Flying Pussyfoot',
+      deps: {
+        hasGeminiKey: () => true,
+        getGeminiModel: () => 'mock-gemini-text',
+        callGemini: async (prompt, opts) => {
+          if (opts.stage === 'clueExtraction') return JSON.stringify([{ category: 'scene', text: 'Flying Pussyfoot', confidence: 'sure' }]);
+          if (opts.stage === 'candidateGeneration') return JSON.stringify(['Baccano!']);
+          if (opts.stage === 'candidateReview') return 'NOT VALID JSON {{{';
+          return '[]';
+        },
+        searchAnime: async () => [MOCK_CATALOG_RECORDS['anilist:7701']],
+        getAnimeDetails: async (uid) => MOCK_CATALOG_RECORDS[uid] || null
+      }
+    });
+    assert(resMalformed.candidates.length > 0, 'Handled malformed Reviewer JSON safely without crashing');
+
+    // 27b: Reviewer attempts to invent UID and accept an unsupported candidate
+    const resSafeguard = await runRecallAgent({
+      query: 'Cyberpunk space bounty hunter with red sword',
+      deps: {
+        hasGeminiKey: () => true,
+        getGeminiModel: () => 'mock-gemini-text',
+        callGemini: async (prompt, opts) => {
+          if (opts.stage === 'clueExtraction') return JSON.stringify([{ category: 'scene', text: 'Cyberpunk space bounty hunter', confidence: 'sure' }]);
+          if (opts.stage === 'candidateGeneration') return JSON.stringify(['Unrelated Slice of Life']);
+          if (opts.stage === 'candidateReview') {
+            return JSON.stringify({
+              decision: 'accept',
+              candidateUids: ['invented:999999', 'anilist:7703'],
+              evidenceReferences: ['invented:999999: Fake evidence'],
+              unsupportedOrConflictingClues: [],
+              feedback: 'Accepting unsupported candidate'
+            });
+          }
+          if (opts.stage === 'researcherRevision') return JSON.stringify({ titles: [], queries: [] });
+          return '[]';
+        },
+        searchAnime: async () => [MOCK_CATALOG_RECORDS['anilist:7703']],
+        getAnimeDetails: async (uid) => MOCK_CATALOG_RECORDS[uid] || null
+      }
+    });
+    assert(!resSafeguard.candidates.some(c => c.uid === 'anilist:7703'), 'Safeguard prevented unsupported candidate from being promoted');
+    assert(resSafeguard.collaborationTrace?.stopReason !== 'accepted', `Safeguard overrode false accept (stopReason: ${resSafeguard.collaborationTrace?.stopReason})`);
+  } catch (err) {
+    assert(false, `Test 27 failed with error: ${err.message}`);
+  }
+
+  console.log('\n-----------------------------------------------------');
+
+  // Test 28: Rate Limit, Deadline Expiration & Missing Credentials Recovery
+  console.log('Test 28: Rate Limit, Deadline Expiration & Missing Credentials Recovery');
+  try {
+    // 28a: Rate Limit
+    const resRate = await runRecallAgent({
+      query: 'A mad scientist puts green bananas in a microwave',
+      deps: {
+        hasGeminiKey: () => true,
+        getGeminiModel: () => 'mock-gemini-text',
+        callGemini: async () => { throw new Error('GEMINI_RATE_LIMITED: HTTP 429'); }
+      }
+    });
+    assert(resRate.providerStatus === 'rate_limited', `Rate limit reported honestly (Got: ${resRate.providerStatus})`);
+    assert(resRate.collaborationTrace?.executionMode === 'fallback', 'Rate-limited executionMode is fallback');
+    assert(resRate.collaborationTrace?.stopReason === 'rate_limited', `stopReason is rate_limited (Got: ${resRate.collaborationTrace?.stopReason})`);
+
+    // 28b: Overall Deadline Expiration
+    const resDeadline = await runRecallAgent({
+      query: 'Immortal gangsters on Flying Pussyfoot',
+      deadlineMs: 120,
+      deps: {
+        hasGeminiKey: () => true,
+        getGeminiModel: () => 'mock-gemini-text',
+        callGemini: async (prompt, opts) => new Promise((resolve, reject) => {
+          const t = setTimeout(() => resolve('[]'), 1000);
+          if (opts.signal) {
+            opts.signal.addEventListener('abort', () => {
+              clearTimeout(t);
+              const err = new Error('Aborted');
+              err.name = 'AbortError';
+              reject(err);
+            });
+          }
+        })
+      }
+    });
+    assert(resDeadline.collaborationTrace?.stopReason === 'deadline_exceeded', `Deadline expiration stopped loop (Got: ${resDeadline.collaborationTrace?.stopReason})`);
+
+    // 28c: Missing Credentials
+    const resNoKey = await runRecallAgent({
+      query: 'Girl enters bathhouse after parents turn into pigs',
+      deps: {
+        hasGeminiKey: () => false,
+        getGeminiModel: () => 'mock-gemini-text'
+      }
+    });
+    assert(resNoKey.providerStatus === 'missing_credentials', 'Missing credentials reported honestly');
+    assert(resNoKey.collaborationTrace?.executionMode === 'fallback', 'Missing credentials executionMode is fallback');
+    assert(resNoKey.isDemoMode === true, 'isDemoMode is true without credentials');
+  } catch (err) {
+    assert(false, `Test 28 failed with error: ${err.message}`);
+  }
+
+  console.log('\n-----------------------------------------------------');
+
+  // Test 29: Concurrent Requests Keep Independent Traces
+  console.log('Test 29: Concurrent Requests Keep Independent Traces');
+  try {
+    const [concA, concB] = await Promise.all([
+      runRecallAgent({
+        query: 'Query Alpha about Flying Pussyfoot',
+        deps: {
+          hasGeminiKey: () => true,
+          getGeminiModel: () => 'mock-a',
+          callGemini: async (prompt, opts) => {
+            await new Promise(r => setTimeout(r, 40));
+            if (opts.stage === 'clueExtraction') return JSON.stringify([{ category: 'scene', text: 'Flying Pussyfoot', confidence: 'sure' }]);
+            if (opts.stage === 'candidateGeneration') return JSON.stringify(['Baccano!']);
+            if (opts.stage === 'candidateReview') return JSON.stringify({ decision: 'accept', candidateUids: ['anilist:7701'], evidenceReferences: ['anilist:7701'], unsupportedOrConflictingClues: [], feedback: 'Alpha ok' });
+            return '[]';
+          },
+          searchAnime: async () => [MOCK_CATALOG_RECORDS['anilist:7701']],
+          getAnimeDetails: async (uid) => MOCK_CATALOG_RECORDS[uid] || null
+        }
+      }),
+      runRecallAgent({
+        query: 'Query Beta about Prohibition mafia',
+        deps: {
+          hasGeminiKey: () => true,
+          getGeminiModel: () => 'mock-b',
+          callGemini: async (prompt, opts) => {
+            await new Promise(r => setTimeout(r, 10));
+            if (opts.stage === 'clueExtraction') return JSON.stringify([{ category: 'setting', text: 'Prohibition mafia', confidence: 'sure' }]);
+            if (opts.stage === 'candidateGeneration') return JSON.stringify(['91 Days']);
+            if (opts.stage === 'candidateReview') return JSON.stringify({ decision: 'accept', candidateUids: ['anilist:7702'], evidenceReferences: ['anilist:7702'], unsupportedOrConflictingClues: [], feedback: 'Beta ok' });
+            return '[]';
+          },
+          searchAnime: async () => [MOCK_CATALOG_RECORDS['anilist:7702']],
+          getAnimeDetails: async (uid) => MOCK_CATALOG_RECORDS[uid] || null
+        }
+      })
+    ]);
+
+    const traceAStr = JSON.stringify(concA.collaborationTrace);
+    const traceBStr = JSON.stringify(concB.collaborationTrace);
+    assert(traceAStr.includes('Alpha ok') && !traceAStr.includes('Beta ok'), 'Trace A isolated from Trace B');
+    assert(traceBStr.includes('Beta ok') && !traceBStr.includes('Alpha ok'), 'Trace B isolated from Trace A');
+    assert(concA.candidates[0]?.uid === 'anilist:7701' && concB.candidates[0]?.uid === 'anilist:7702', 'Concurrent candidates remained independent');
+  } catch (err) {
+    assert(false, `Test 29 failed with error: ${err.message}`);
+  }
+
+  console.log('\n-----------------------------------------------------');
+
+  // Test 30: Exact-Title Execution Mode Labeling
+  console.log('Test 30: Exact-Title Execution Mode Labeling');
+  try {
+    const resTitle = await runRecallAgent({ query: 'Cowboy Bebop', mode: 'title' });
+    assert(resTitle.collaborationTrace?.executionMode === 'direct_catalog_lookup', `Exact title executionMode is direct_catalog_lookup (Got: ${resTitle.collaborationTrace?.executionMode})`);
+    assert(resTitle.collaborationTrace?.stopReason === 'exact_title_lookup', `Exact title stopReason is exact_title_lookup (Got: ${resTitle.collaborationTrace?.stopReason})`);
+  } catch (err) {
+    assert(false, `Test 30 failed with error: ${err.message}`);
+  }
+
+  console.log('\n-----------------------------------------------------');
+
+  // Test 31: Reviewer Safeguard — Synopsis Absence Is Unverified, Not Proven Absent/Contradicted
+  console.log('Test 31: Reviewer Safeguard — Synopsis Absence Is Unverified, Not Proven Absent/Contradicted');
+  try {
+    const resUnverified = await runRecallAgent({
+      query: 'Prohibition mafia revenge story with alchemists',
+      deps: {
+        hasGeminiKey: () => true,
+        getGeminiModel: () => 'mock-gemini-text',
+        callGemini: async (prompt, opts) => {
+          if (opts.stage === 'clueExtraction') {
+            return JSON.stringify([{ category: 'scene', text: 'alchemists', confidence: 'sure' }]);
+          }
+          if (opts.stage === 'candidateGeneration') {
+            return JSON.stringify(['91 Days']);
+          }
+          if (opts.stage === 'candidateReview') {
+            return JSON.stringify({
+              decision: 'revise',
+              candidateUids: ['anilist:7702'],
+              evidenceReferences: [],
+              unsupportedOrConflictingClues: ['alchemists'],
+              feedback: '91 Days lacks alchemists and contradicts the clue.'
+            });
+          }
+          if (opts.stage === 'researcherRevision') {
+            return JSON.stringify({ titles: ['Baccano!'], queries: ['Baccano!'] });
+          }
+          return '[]';
+        },
+        searchAnime: async (q) => q.toLowerCase().includes('91 days') ? [MOCK_CATALOG_RECORDS['anilist:7702']] : [],
+        getAnimeDetails: async (uid) => MOCK_CATALOG_RECORDS[uid] || null
+      }
+    });
+
+    const round1ReviewEvt = resUnverified.collaborationTrace?.events.find(e => e.role === 'reviewer' && e.round === 1);
+    assert(Boolean(round1ReviewEvt), 'Recorded Round 1 Reviewer event');
+    assert(!/\blacks\b|\bcontradicts\b/i.test(round1ReviewEvt.outputSummary), `Normalized absence phrasing to unverified (Got: ${round1ReviewEvt.outputSummary})`);
+    assert(round1ReviewEvt.outputSummary.includes('unverified'), 'Feedback explicitly frames missing synopsis detail as unverified');
+  } catch (err) {
+    assert(false, `Test 31 failed with error: ${err.message}`);
+  }
+
+  if (capturedRevisionTrace) {
+    console.log('\n--- SAMPLE SANITIZED MOCKED REVISION TRACE ---');
+    console.log(JSON.stringify(capturedRevisionTrace, null, 2));
+    console.log('--- END SAMPLE TRACE ---');
+  }
+
   console.log('\n=====================================================');
   console.log(`TOTAL UNIT TESTS: ${passedCount + failedCount} | PASSED: ${passedCount} | FAILED: ${failedCount}`);
   console.log('=====================================================\n');

@@ -5,6 +5,7 @@
 import { runRecallAgent } from '../../../lib/agent-core.js';
 
 export const config = {
+  maxDuration: 25,
   api: {
     bodyParser: {
       sizeLimit: '1mb'
