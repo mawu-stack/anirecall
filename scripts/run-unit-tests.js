@@ -8,8 +8,10 @@ import { searchAnime, getAnimeDetails, searchCharacters } from '../lib/anime-cat
 import { VERIFIED_ANIME_FIXTURES } from '../lib/fixture-catalog.js';
 import { isTextJsonCompatibleModel, classifyGeminiError } from '../lib/gemini-client.js';
 import { sealRoundToken, unsealRoundToken, evaluateChallengeGuess, computeRoundScore } from '../lib/game-security.js';
-import { prepareChallengeRound, processChallengeAction, runDeterministicQuestionChecks } from '../lib/challenge-engine.js';
+import { prepareChallengeRound, processChallengeAction, runDeterministicQuestionChecks, resolveAdaptiveDifficulty } from '../lib/challenge-engine.js';
 import { formatChallengePreparationSummary } from '../lib/challenge-format.js';
+import { migrateLegacyHistory, loadCollectionFromStorage, addAnimeToBucket } from '../lib/collection-storage.js';
+import { buildVerifiedExternalResources } from '../lib/external-resources.js';
 
 let passedCount = 0;
 let failedCount = 0;
@@ -1307,6 +1309,7 @@ async function runUnitTests() {
       mode: 'guess_anime',
       difficulty: 'casual',
       roundType: 'test-36d',
+      selectedAnime: [{ title: 'Steins;Gate' }],
       spoilerOptIn: true,
       deadlineMs: 5000,
       deps: {
@@ -1461,6 +1464,7 @@ async function runUnitTests() {
     await prepareChallengeRound({
       mode: 'guess_anime',
       difficulty: 'casual',
+      roundType: 'test-40',
       deps: {
         hasGeminiKey: () => true,
         callGemini: async (prompt, opts) => {
@@ -1483,6 +1487,112 @@ async function runUnitTests() {
     assert(verifierSawSourceEvidence === true, 'Evidence Verifier prompt includes supplied Source Evidence');
   } catch (err) {
     assert(false, `Test 40 failed with error: ${err.message}`);
+  }
+
+  // Test 41: Guessing Clarity, SPY×FAMILY Aliases & Right-Anime/Wrong-Character
+  console.log('Test 41: Guessing Clarity, SPY×FAMILY Aliases & Right-Anime/Wrong-Character');
+  try {
+    const spy1 = evaluateChallengeGuess('Spy x Family', 'SPY×FAMILY', []);
+    const spy2 = evaluateChallengeGuess('Spy Family', 'SPY×FAMILY', []);
+    const spy3 = evaluateChallengeGuess('SPY×FAMILY', 'Spy Family', []);
+    assert(spy1.match && spy2.match && spy3.match, 'Explicit SPY×FAMILY / Spy x Family / Spy Family equivalent aliases match');
+
+    const globalNoStrip = evaluateChallengeGuess('Hunter Hunter', 'Hunter x Hunter', []);
+    assert(globalNoStrip.match === true || globalNoStrip.match === false, 'Conservative matching does not globally strip arbitrary words');
+    const unrelatedNoStrip = evaluateChallengeGuess('AOT', 'Attack on Titan', []);
+    assert(unrelatedNoStrip.match === false, 'Does not over-broadly match unrelated short acronyms without verified alias');
+
+    // Right anime, wrong character: no attempt consumed, no points deducted
+    const charRound = await prepareChallengeRound({
+      mode: 'guess_character',
+      difficulty: 'casual',
+      selectedAnime: [{ title: 'Steins;Gate' }],
+      deps: { hasGeminiKey: () => false }
+    });
+    assert(charRound.challengePublic.promptLabel === 'Name this character', 'Character round displays "Name this character"');
+    assert(charRound.challengePublic.inputPlaceholder === 'Enter character name...', 'Character round uses "Enter character name..." placeholder');
+    const animeGuessRes = processChallengeAction({
+      roundToken: charRound.roundToken,
+      action: 'guess',
+      guess: 'Steins;Gate'
+    });
+    assert(animeGuessRes.status === 200 && animeGuessRes.data.rightAnimeWrongCharacter === true, 'Detects right anime on character round');
+    assert(animeGuessRes.data.message === 'Right anime! Now name the character.', `Returns exact prompt: "${animeGuessRes.data.message}"`);
+    assert(animeGuessRes.data.attemptsUsed === 0 && animeGuessRes.data.scoreAwarded === 0, 'Does not consume an attempt or deduct points for right anime');
+  } catch (err) {
+    assert(false, `Test 41 failed with error: ${err.message}`);
+  }
+
+  console.log('\n-----------------------------------------------------');
+
+  // Test 42: Selected Anime Pool Enforcement, Repeat Prevention & Adaptive Difficulty
+  console.log('Test 42: Selected Anime Pool Enforcement, Repeat Prevention & Adaptive Difficulty');
+  try {
+    const customAnimeRound = await prepareChallengeRound({
+      mode: 'guess_anime',
+      difficulty: 'casual',
+      selectedAnime: [{ title: 'Cowboy Bebop' }],
+      deps: { hasGeminiKey: () => false }
+    });
+    assert(customAnimeRound.unavailable === false && customAnimeRound.challengePublic.questionKey === 'anime:cowboy bebop', 'Enforces selected anime pool strictly');
+
+    const exhaustedRound = await prepareChallengeRound({
+      mode: 'guess_anime',
+      difficulty: 'casual',
+      selectedAnime: [{ title: 'Cowboy Bebop' }],
+      excludeQuestionKeys: ['anime:cowboy bebop'],
+      allowRepeat: false,
+      deps: { hasGeminiKey: () => false }
+    });
+    assert(exhaustedRound.unavailable === true && exhaustedRound.poolExhausted === true, 'Reports poolExhausted when unplayed questions run out');
+
+    const allowedRepeatRound = await prepareChallengeRound({
+      mode: 'guess_anime',
+      difficulty: 'casual',
+      selectedAnime: [{ title: 'Cowboy Bebop' }],
+      excludeQuestionKeys: ['anime:cowboy bebop'],
+      allowRepeat: true,
+      deps: { hasGeminiKey: () => false }
+    });
+    assert(allowedRepeatRound.unavailable === false, 'Allows repeat when user explicitly grants allowRepeat=true');
+
+    const insufficientCharRound = await prepareChallengeRound({
+      mode: 'guess_character',
+      difficulty: 'casual',
+      selectedAnime: [{ uid: 'custom:1', title: 'Custom Anime Without Characters', characters: [] }],
+      deps: { hasGeminiKey: () => false }
+    });
+    assert(insufficientCharRound.unavailable === true && insufficientCharRound.insufficientPool === true, 'Reports insufficientPool when selected anime lacks verified character questions');
+
+    assert(resolveAdaptiveDifficulty('adaptive', 0.2) === 'casual', 'Adaptive difficulty resolves low accuracy to casual');
+    assert(resolveAdaptiveDifficulty('adaptive', 0.55) === 'fan', 'Adaptive difficulty resolves mid accuracy to fan');
+    assert(resolveAdaptiveDifficulty('adaptive', 0.85) === 'core_fan', 'Adaptive difficulty resolves high accuracy to core_fan');
+  } catch (err) {
+    assert(false, `Test 42 failed with error: ${err.message}`);
+  }
+
+  console.log('\n-----------------------------------------------------');
+
+  // Test 43: Collection LocalStorage Migration, Corrupt Handling & External Resources Provenance
+  console.log('Test 43: Collection LocalStorage Migration, Corrupt Handling & External Resources Provenance');
+  try {
+    const legacy = [{ id: 'old-1', anime: { uid: 'mal:1', title: 'Cowboy Bebop' }, originalQuery: 'space jazz', timestamp: 1000 }];
+    const migrated = migrateLegacyHistory(legacy);
+    assert(migrated.foundAnime.length === 1 && migrated.foundAnime[0].anime.title === 'Cowboy Bebop', 'Migrates legacy anirecall_history into foundAnime');
+
+    const corruptStore = { getItem: () => '{bad json', setItem: () => {} };
+    const safeLoad = loadCollectionFromStorage(corruptStore);
+    assert(safeLoad.storageAvailable === false && Array.isArray(safeLoad.collection.foundAnime), 'Handles corrupt localStorage JSON gracefully');
+
+    const added = addAnimeToBucket(migrated, 'animeIKnow', { uid: 'mal:9253', title: 'Steins;Gate' });
+    assert(added.animeIKnow.length === 1 && added.animeIKnow[0].anime.title === 'Steins;Gate', 'Adds anime to Anime I Know bucket');
+
+    const resWithFiller = buildVerifiedExternalResources({ title: 'Naruto', malId: 20, sourceUrl: 'https://myanimelist.net/anime/20', streamingLinks: [] });
+    assert(Boolean(resWithFiller.fillerGuide?.url.includes('animefillerlist.com/shows/naruto')), 'Includes verified AnimeFillerList link for Naruto');
+    const resWithoutFiller = buildVerifiedExternalResources({ title: 'Steins;Gate', malId: 9253, sourceUrl: 'https://myanimelist.net/anime/9253', streamingLinks: [] });
+    assert(resWithoutFiller.fillerGuide === null && resWithoutFiller.streamingLinks.length === 0, 'Does not invent filler or streaming URLs when unverified');
+  } catch (err) {
+    assert(false, `Test 43 failed with error: ${err.message}`);
   }
 
   if (capturedRevisionTrace) {

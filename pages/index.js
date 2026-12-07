@@ -16,10 +16,22 @@ import VisualClueHelper from '../components/VisualClueHelper';
 import CelebrationModal from '../components/CelebrationModal';
 import RefineModal from '../components/RefineModal';
 import AgentActivity from '../components/AgentActivity';
+import DiscoverHub from '../components/DiscoverHub';
 import Footer from '../components/Footer';
+import {
+  EMPTY_COLLECTION,
+  loadCollectionFromStorage,
+  saveCollectionToStorage,
+  addAnimeToBucket,
+  removeCollectionEntry,
+  recordMissedQuestion,
+  recordPlayedQuestionKey,
+  getCanonicalAnimeUid
+} from '../lib/collection-storage';
 
 export default function Home() {
-  const [currentMode, setCurrentMode] = useState('story'); // 'story' | 'character' | 'screenshot' | 'mystery' | 'history'
+  const [activeSection, setActiveSection] = useState('recall'); // 'recall' | 'discover' | 'challenges' | 'collection'
+  const [currentMode, setCurrentMode] = useState('story'); // 'story' | 'character' | 'screenshot'
   const [searchMode, setSearchMode] = useState('story'); // 'story' | 'title'
   const [query, setQuery] = useState('');
   const [clues, setClues] = useState([]);
@@ -43,64 +55,73 @@ export default function Home() {
   const [celebrationAnime, setCelebrationAnime] = useState(null);
   const [refiningCandidate, setRefiningCandidate] = useState(null);
   const [showSimilarVibes, setShowSimilarVibes] = useState(false);
-  const [historyItems, setHistoryItems] = useState([]);
+  const [collection, setCollection] = useState(EMPTY_COLLECTION);
+  const [challengeSelectedAnime, setChallengeSelectedAnime] = useState([]);
+  const [practiceMissedQueue, setPracticeMissedQueue] = useState([]);
+  const historyItems = collection.foundAnime || [];
 
   // Race condition & cancellation protection: invalidate & abort stale/cancelled requests
   const activeRequestIdRef = useRef(0);
   const activeAbortControllerRef = useRef(null);
 
-  // Load saved history from localStorage on mount
+  // Load & migrate saved collection from localStorage on mount
   useEffect(() => {
-    try {
-      const stored = localStorage.getItem('anirecall_history');
-      if (stored) {
-        setHistoryItems(JSON.parse(stored));
-      }
-    } catch (e) {
-      console.warn('LocalStorage unavailable:', e);
-    }
+    const { collection: loaded } = loadCollectionFromStorage();
+    setCollection(loaded);
   }, []);
 
+  const updateCollection = (updater) => {
+    setCollection(prev => {
+      const next = typeof updater === 'function' ? updater(prev) : updater;
+      saveCollectionToStorage(next);
+      return next;
+    });
+  };
+
   // Helper to ensure canonical namespaced UID across providers
-  const getAnimeUid = (a) => a?.uid || `${a?.source || 'anilist'}:${a?.id}`;
+  const getAnimeUid = (a) => getCanonicalAnimeUid(a);
 
-  // Save history to localStorage
+  // Save history to localStorage (Found Anime bucket)
   const saveToHistory = (anime) => {
-    const animeUid = getAnimeUid(anime);
-    const newItem = {
-      id: `saved-${Date.now()}`,
-      anime,
+    updateCollection(prev => addAnimeToBucket(prev, 'foundAnime', anime, {
       originalQuery: query || clues.map(c => c.text).join(', '),
-      cluesSnapshot: clues,
-      timestamp: Date.now()
-    };
+      cluesSnapshot: clues
+    }));
+  };
 
-    const updated = [newItem, ...historyItems.filter(h => getAnimeUid(h.anime) !== animeUid)];
-    setHistoryItems(updated);
-    try {
-      localStorage.setItem('anirecall_history', JSON.stringify(updated));
-    } catch (e) {
-      console.warn('Failed to save to localStorage:', e);
+  const handleSaveToLater = (anime) => {
+    updateCollection(prev => addAnimeToBucket(prev, 'savedForLater', anime));
+  };
+
+  const handleAddToAnimeIKnow = (anime) => {
+    updateCollection(prev => addAnimeToBucket(prev, 'animeIKnow', anime));
+  };
+
+  const deleteCollectionItem = (bucketOrId, maybeId) => {
+    if (maybeId) {
+      updateCollection(prev => removeCollectionEntry(prev, bucketOrId, maybeId));
+    } else {
+      updateCollection(prev => removeCollectionEntry(prev, 'foundAnime', bucketOrId));
     }
   };
 
-  const deleteHistoryItem = (id) => {
-    const updated = historyItems.filter(h => h.id !== id);
-    setHistoryItems(updated);
-    try {
-      localStorage.setItem('anirecall_history', JSON.stringify(updated));
-    } catch (e) {
-      console.warn('Failed to delete from localStorage:', e);
+  const clearCollectionBucket = (bucketName = 'foundAnime') => {
+    if (confirm('Are you sure you want to clear this section from this browser?')) {
+      updateCollection(prev => ({ ...prev, [bucketName]: [] }));
     }
   };
 
-  const clearAllHistory = () => {
-    if (confirm('Are you sure you want to delete all saved discoveries from this browser?')) {
-      setHistoryItems([]);
-      try {
-        localStorage.removeItem('anirecall_history');
-      } catch (e) {}
-    }
+  const handlePlayFromAnime = (animeOrList) => {
+    const list = Array.isArray(animeOrList) ? animeOrList : [animeOrList];
+    setPracticeMissedQueue([]);
+    setChallengeSelectedAnime(list);
+    setActiveSection('challenges');
+  };
+
+  const handlePracticeMissedFromCollection = (missedList) => {
+    setChallengeSelectedAnime([]);
+    setPracticeMissedQueue(Array.isArray(missedList) ? missedList : []);
+    setActiveSection('challenges');
   };
 
   // Reopen a saved search from history
@@ -335,14 +356,48 @@ export default function Home() {
 
   return (
     <div className="app-container">
-      {/* Header & Global Mode Navigation */}
+      {/* Header & Global Four-Section Navigation */}
       <Header
+        activeSection={activeSection}
+        onSelectSection={(sec) => {
+          setActiveSection(sec);
+          if (sec === 'recall' && currentMode !== 'story' && currentMode !== 'character' && currentMode !== 'screenshot') {
+            setCurrentMode('story');
+          }
+        }}
         currentMode={currentMode}
         onSelectMode={(mode) => setCurrentMode(mode)}
         isDemoMode={isDemoMode}
         providerStatus={providerStatus}
         geminiDiagnostics={geminiDiagnostics}
       />
+
+      {/* Recall Sub-Mode Switcher */}
+      {activeSection === 'recall' && (
+        <div style={{ display: 'flex', justifyContent: 'center', gap: '0.45rem', flexWrap: 'wrap', marginBottom: '1.25rem' }}>
+          {[
+            { id: 'story', label: 'Story / Exact Title' },
+            { id: 'character', label: 'Character Finder' },
+            { id: 'screenshot', label: 'Screenshot Search' }
+          ].map(sub => (
+            <button
+              key={sub.id}
+              type="button"
+              onClick={() => setCurrentMode(sub.id)}
+              className="btn btn-secondary"
+              style={{
+                fontSize: '0.78rem',
+                padding: '0.32rem 0.75rem',
+                background: currentMode === sub.id ? 'rgba(139, 92, 246, 0.22)' : 'var(--bg-input)',
+                borderColor: currentMode === sub.id ? 'var(--accent-violet)' : 'var(--border-subtle)',
+                color: currentMode === sub.id ? 'var(--text-primary)' : 'var(--text-secondary)'
+              }}
+            >
+              {sub.label}
+            </button>
+          ))}
+        </div>
+      )}
 
       {/* Error state alert */}
       {errorMessage && (
@@ -373,7 +428,7 @@ export default function Home() {
       )}
 
       {/* Mode View: Story / Scene Search (Default) */}
-      {currentMode === 'story' && (
+      {activeSection === 'recall' && currentMode === 'story' && (
         <main>
           {/* Top Search Area */}
           <SearchBar
@@ -529,6 +584,9 @@ export default function Home() {
                 onExcludeCandidate={handleExcludeCandidate}
                 onRefineCandidate={handleOpenRefineModal}
                 onCompareCandidates={handleCompareCandidates}
+                onPlayFromAnime={handlePlayFromAnime}
+                onSaveToLater={handleSaveToLater}
+                onAddToAnimeIKnow={handleAddToAnimeIKnow}
                 reasoningSummary={reasoningSummary}
                 isLoading={isLoading}
               />
@@ -538,9 +596,10 @@ export default function Home() {
       )}
 
       {/* Mode View: Character Finder */}
-      {currentMode === 'character' && (
+      {activeSection === 'recall' && currentMode === 'character' && (
         <CharacterFinder
           onSelectAnimeFromCharacter={(title) => {
+            setActiveSection('recall');
             setCurrentMode('story');
             handleNewSearch(title, 'title');
           }}
@@ -548,32 +607,59 @@ export default function Home() {
       )}
 
       {/* Mode View: Screenshot Search */}
-      {currentMode === 'screenshot' && (
+      {activeSection === 'recall' && currentMode === 'screenshot' && (
         <ScreenshotSearch
           onSelectAnime={(title) => {
+            setActiveSection('recall');
             setCurrentMode('story');
             handleNewSearch(title, 'title');
           }}
         />
       )}
 
-      {/* Mode View: Mystery Mode */}
-      {currentMode === 'mystery' && (
+      {/* Section View: Discover */}
+      {activeSection === 'discover' && (
+        <DiscoverHub
+          onPlayAnime={handlePlayFromAnime}
+          onSaveToLater={handleSaveToLater}
+          onAddToAnimeIKnow={handleAddToAnimeIKnow}
+          animeIKnowUids={(collection.animeIKnow || []).map(x => getAnimeUid(x.anime))}
+          savedForLaterUids={(collection.savedForLater || []).map(x => getAnimeUid(x.anime))}
+        />
+      )}
+
+      {/* Section View: Anime Challenges */}
+      {activeSection === 'challenges' && (
         <MysteryMode
+          initialSelectedAnime={challengeSelectedAnime}
+          initialPracticeMissed={practiceMissedQueue}
+          animeIKnowPool={(collection.animeIKnow || []).map(x => x.anime)}
+          recentlyPlayedKeys={collection.recentlyPlayedKeys || []}
+          onRecordPlayedKey={(key) => updateCollection(prev => recordPlayedQuestionKey(prev, key))}
+          onRecordMissedQuestion={(missed) => updateCollection(prev => recordMissedQuestion(prev, missed))}
           onSelectAnime={(title) => {
+            setActiveSection('recall');
             setCurrentMode('story');
             handleNewSearch(title, 'title');
           }}
         />
       )}
 
-      {/* Mode View: Saved History */}
-      {currentMode === 'history' && (
+      {/* Section View: My Collection */}
+      {activeSection === 'collection' && (
         <SavedHistory
+          collection={collection}
           historyItems={historyItems}
-          onReopenSearch={handleReopenSearch}
-          onDeleteItem={deleteHistoryItem}
-          onClearAll={clearAllHistory}
+          onReopenSearch={(item) => {
+            setActiveSection('recall');
+            handleReopenSearch(item);
+          }}
+          onDeleteItem={deleteCollectionItem}
+          onClearAll={clearCollectionBucket}
+          onPlayAnimePool={handlePlayFromAnime}
+          onPracticeMissed={handlePracticeMissedFromCollection}
+          onSaveToLater={handleSaveToLater}
+          onAddToAnimeIKnow={handleAddToAnimeIKnow}
         />
       )}
 

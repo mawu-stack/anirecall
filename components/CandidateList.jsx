@@ -23,6 +23,9 @@ export default function CandidateList({
   onExcludeCandidate,
   onRefineCandidate,
   onCompareCandidates,
+  onPlayFromAnime,
+  onSaveToLater,
+  onAddToAnimeIKnow,
   reasoningSummary,
   isLoading
 }) {
@@ -588,6 +591,18 @@ export default function CandidateList({
                       {isComparing ? 'Selected' : 'Compare'}
                     </button>
 
+                    {onPlayFromAnime && (
+                      <button
+                        type="button"
+                        onClick={() => onPlayFromAnime(cand)}
+                        className="btn btn-secondary"
+                        style={{ fontSize: '0.82rem', padding: '0.35rem 0.75rem' }}
+                        title="Start an Anime Challenge using this anime"
+                      >
+                        Play from this anime
+                      </button>
+                    )}
+
                     <button
                       type="button"
                       onClick={() => setActiveDrawerAnime(cand)}
@@ -621,6 +636,9 @@ export default function CandidateList({
           }}
           onRefine={(cand) => onRefineCandidate(cand)}
           onCompare={(cand) => handleSelectCompare(cand)}
+          onPlayThisAnime={onPlayFromAnime}
+          onSaveToLater={onSaveToLater}
+          onAddToAnimeIKnow={onAddToAnimeIKnow}
           isComparing={selectedForCompare.some(c => getUid(c) === getUid(activeDrawerAnime))}
         />
       )}

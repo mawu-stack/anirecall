@@ -26,11 +26,41 @@ export default function DetailDrawer({
   onExclude,
   onRefine,
   onCompare,
-  isComparing
+  isComparing,
+  onPlayThisAnime,
+  onSaveToLater,
+  onAddToAnimeIKnow,
+  onOpenAnimeDetails
 }) {
   const [showSpoiler, setShowSpoiler] = useState(false);
   const [showTrailer, setShowTrailer] = useState(false);
+  const [richDetails, setRichDetails] = useState(null);
+  const [detailsLoading, setDetailsLoading] = useState(false);
   const drawerRef = useRef(null);
+
+  useEffect(() => {
+    if (!anime) return;
+    let active = true;
+    const controller = new AbortController();
+    setRichDetails(null);
+    setDetailsLoading(true);
+    const uidParam = anime.uid ? `uid=${encodeURIComponent(anime.uid)}` : `title=${encodeURIComponent(anime.title || '')}`;
+    fetch(`/api/anime/details?${uidParam}`, { signal: controller.signal })
+      .then(r => r.json())
+      .then(json => {
+        if (active && json?.success && json?.data) {
+          setRichDetails(json.data);
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (active) setDetailsLoading(false);
+      });
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, [anime]);
 
   // Close on Escape key press & prevent body scrolling when open
   useEffect(() => {
@@ -482,6 +512,200 @@ export default function DetailDrawer({
               Streaming rights vary by country and region (e.g., North America vs Europe or Japan). Check availability in your country directly on official service portals.
             </p>
           </section>
+
+          {/* Quick Collection & Challenge Actions */}
+          {(onPlayThisAnime || onSaveToLater || onAddToAnimeIKnow) && (
+            <section style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+              {onPlayThisAnime && (
+                <button
+                  type="button"
+                  onClick={() => onPlayThisAnime(richDetails || anime)}
+                  className="btn btn-primary"
+                  style={{ fontSize: '0.8rem', padding: '0.45rem 0.85rem' }}
+                >
+                  <Play size={13} />
+                  Play This Anime
+                </button>
+              )}
+              {onSaveToLater && (
+                <button
+                  type="button"
+                  onClick={() => onSaveToLater(richDetails || anime)}
+                  className="btn btn-secondary"
+                  style={{ fontSize: '0.8rem', padding: '0.45rem 0.85rem' }}
+                >
+                  Save to Collection
+                </button>
+              )}
+              {onAddToAnimeIKnow && (
+                <button
+                  type="button"
+                  onClick={() => onAddToAnimeIKnow(richDetails || anime)}
+                  className="btn btn-secondary"
+                  style={{ fontSize: '0.8rem', padding: '0.45rem 0.85rem' }}
+                >
+                  Add to Anime I Know
+                </button>
+              )}
+            </section>
+          )}
+
+          {/* Rich Catalog Details: Aliases, Character Gallery, Relations, Recommendations & Verified External Resources */}
+          {detailsLoading && (
+            <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+              Loading full catalog relationships, character portraits, and verified resources...
+            </div>
+          )}
+
+          {richDetails && (
+            <>
+              {(richDetails.aliases?.length > 0 || richDetails.nativeTitle) && (
+                <section>
+                  <h4 style={{ fontSize: '0.78rem', textTransform: 'uppercase', color: 'var(--text-muted)', marginBottom: '0.35rem' }}>
+                    Title Aliases
+                  </h4>
+                  <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
+                    {[richDetails.englishTitle, richDetails.romajiTitle, richDetails.nativeTitle, ...(richDetails.aliases || [])]
+                      .filter((v, idx, arr) => v && arr.indexOf(v) === idx)
+                      .slice(0, 6)
+                      .join(' • ')}
+                  </div>
+                </section>
+              )}
+
+              {richDetails.characters?.length > 0 && (
+                <section>
+                  <h4 style={{ fontSize: '0.78rem', textTransform: 'uppercase', color: 'var(--text-muted)', marginBottom: '0.5rem' }}>
+                    Character Portrait Gallery
+                  </h4>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(115px, 1fr))', gap: '0.55rem' }}>
+                    {richDetails.characters.slice(0, 8).map((ch, idx) => (
+                      <div key={ch.id || idx} style={{ background: 'var(--bg-input)', borderRadius: 'var(--radius-sm)', padding: '0.4rem', border: '1px solid var(--border-subtle)', textAlign: 'center' }}>
+                        <img
+                          src={ch.imageUrl || LOCAL_POSTER_FALLBACK}
+                          alt={ch.name}
+                          onError={handleImageFallback}
+                          style={{ width: '100%', height: '95px', objectFit: 'cover', borderRadius: '4px', marginBottom: '0.3rem' }}
+                        />
+                        <div style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-primary)' }}>{ch.name}</div>
+                        <div style={{ fontSize: '0.68rem', color: 'var(--accent-cyan)' }}>{ch.role || 'Character'}</div>
+                      </div>
+                    ))}
+                  </div>
+                </section>
+              )}
+
+              <section>
+                <h4 style={{ fontSize: '0.78rem', textTransform: 'uppercase', color: 'var(--text-muted)', marginBottom: '0.4rem' }}>
+                  Related Seasons & Releases
+                </h4>
+                {richDetails.relations?.length > 0 ? (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
+                    {richDetails.relations.slice(0, 6).map((rel, idx) => (
+                      <div key={rel.uid || idx} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', background: 'var(--bg-input)', padding: '0.45rem 0.65rem', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border-subtle)', fontSize: '0.78rem' }}>
+                        <div>
+                          <span style={{ color: 'var(--accent-violet-light)', fontWeight: 700, marginRight: '0.4rem' }}>{rel.relationType}</span>
+                          <span style={{ color: 'var(--text-primary)' }}>{rel.title}</span>
+                          {rel.year && <span style={{ color: 'var(--text-muted)' }}> ({rel.year})</span>}
+                        </div>
+                        {onOpenAnimeDetails && (
+                          <button type="button" onClick={() => onOpenAnimeDetails(rel)} className="btn btn-ghost" style={{ fontSize: '0.72rem', padding: '0.15rem 0.45rem' }}>
+                            Inspect
+                          </button>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+                    No related catalog entries returned.
+                  </p>
+                )}
+                {richDetails.relationsIncompleteNote && (
+                  <p style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginTop: '0.35rem' }}>
+                    {richDetails.relationsIncompleteNote}
+                  </p>
+                )}
+              </section>
+
+              {richDetails.recommendations?.length > 0 && (
+                <section>
+                  <h4 style={{ fontSize: '0.78rem', textTransform: 'uppercase', color: 'var(--text-muted)', marginBottom: '0.45rem' }}>
+                    Explained Recommendations
+                  </h4>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
+                    {richDetails.recommendations.slice(0, 4).map((rec, idx) => (
+                      <div key={rec.uid || idx} style={{ background: 'var(--bg-input)', padding: '0.55rem 0.7rem', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border-subtle)' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem' }}>
+                          <strong style={{ fontSize: '0.82rem', color: 'var(--text-primary)' }}>{rec.title}</strong>
+                          <span style={{ fontSize: '0.68rem', color: rec.recommendationSource === 'community_anilist' ? 'var(--accent-cyan)' : 'var(--accent-violet-light)' }}>
+                            {rec.recommendationSource === 'community_anilist' ? 'Community + Metadata' : 'Metadata Similarity'}
+                          </span>
+                        </div>
+                        <p style={{ fontSize: '0.74rem', color: 'var(--text-secondary)', marginTop: '0.2rem' }}>{rec.reason}</p>
+                      </div>
+                    ))}
+                  </div>
+                </section>
+              )}
+
+              {richDetails.externalResources && (
+                <section>
+                  <h4 style={{ fontSize: '0.78rem', textTransform: 'uppercase', color: 'var(--text-muted)', marginBottom: '0.45rem' }}>
+                    Verified External Resources
+                  </h4>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem', fontSize: '0.78rem' }}>
+                    {richDetails.externalResources.streamingLinks?.length > 0 && (
+                      <div>
+                        <strong style={{ color: 'var(--text-primary)' }}>Catalog-Listed Streaming Links (regional availability varies):</strong>
+                        <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap', marginTop: '0.25rem' }}>
+                          {richDetails.externalResources.streamingLinks.map((lnk, i) => (
+                            <a key={i} href={lnk.url} target="_blank" rel="noopener noreferrer" className="btn btn-secondary" style={{ fontSize: '0.74rem', padding: '0.25rem 0.55rem' }}>
+                              {lnk.site} (Direct link) <ExternalLink size={11} />
+                            </a>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    {richDetails.externalResources.fillerGuide && (
+                      <div>
+                        <strong style={{ color: 'var(--text-primary)' }}>Episode / Filler Guide (Direct series link):</strong>{' '}
+                        <a href={richDetails.externalResources.fillerGuide.url} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--accent-cyan)' }}>
+                          {richDetails.externalResources.fillerGuide.label} ({richDetails.externalResources.fillerGuide.provenance})
+                        </a>
+                      </div>
+                    )}
+
+                    {richDetails.externalResources.communityLinks?.length > 0 && (
+                      <div>
+                        <strong style={{ color: 'var(--text-primary)' }}>Community Discussions (Direct entry links):</strong>
+                        <div style={{ display: 'flex', gap: '0.6rem', flexWrap: 'wrap', marginTop: '0.2rem' }}>
+                          {richDetails.externalResources.communityLinks.map((c, i) => (
+                            <a key={i} href={c.url} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--accent-cyan)' }}>
+                              {c.label} <ExternalLink size={11} style={{ display: 'inline' }} />
+                            </a>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    {(richDetails.externalResources.musicInfo?.openings?.length > 0 || richDetails.externalResources.musicInfo?.endings?.length > 0) && (
+                      <div style={{ background: 'var(--bg-input)', padding: '0.5rem 0.65rem', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border-subtle)' }}>
+                        <strong style={{ color: 'var(--text-primary)' }}>Catalog Theme Metadata ({richDetails.externalResources.musicInfo.provenance} — OP/ED credits only, no audio playback):</strong>
+                        {richDetails.externalResources.musicInfo.openings.slice(0, 2).map((op, i) => (
+                          <div key={`op-${i}`} style={{ fontSize: '0.74rem', color: 'var(--text-secondary)', marginTop: '0.2rem' }}>OP: {op}</div>
+                        ))}
+                        {richDetails.externalResources.musicInfo.endings.slice(0, 2).map((ed, i) => (
+                          <div key={`ed-${i}`} style={{ fontSize: '0.74rem', color: 'var(--text-secondary)', marginTop: '0.15rem' }}>ED: {ed}</div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </section>
+              )}
+            </>
+          )}
 
           {/* Spoiler Shielding Control */}
           {anime.spoilerExplanation && (

@@ -34,6 +34,13 @@ export default async function handler(req, res) {
         return res.status(200).json({
           success: true,
           unavailable: true,
+          insufficientPool: Boolean(prepared.insufficientPool),
+          poolExhausted: Boolean(prepared.poolExhausted),
+          availableTotal: prepared.availableTotal,
+          availableAnimeCount: prepared.availableAnimeCount,
+          availableCharacterCount: prepared.availableCharacterCount,
+          requestedRounds: prepared.requestedRounds,
+          alternatives: prepared.alternatives || [],
           limitationNote: prepared.limitationNote,
           preparationSummary: prepared.preparationSummary
         });
@@ -59,7 +66,55 @@ export default async function handler(req, res) {
   }
 
   if (req.method === 'POST') {
-    const { roundToken, action = 'guess', guess = '' } = req.body || {};
+    const body = req.body || {};
+    const { roundToken, action = 'guess', guess = '' } = body;
+
+    if (action === 'start') {
+      try {
+        const prepared = await prepareChallengeRound({
+          mode: String(body.mode || 'guess_anime'),
+          difficulty: String(body.difficulty || 'casual'),
+          roundType: String(body.roundType || 'text'),
+          spoilerOptIn: Boolean(body.spoilerOptIn),
+          selectedAnime: Array.isArray(body.selectedAnime) ? body.selectedAnime : [],
+          includeRelated: Boolean(body.includeRelated),
+          excludeQuestionKeys: Array.isArray(body.excludeQuestionKeys) ? body.excludeQuestionKeys : [],
+          allowRepeat: Boolean(body.allowRepeat),
+          requestedRounds: Number(body.requestedRounds || 1),
+          adaptiveAccuracy: typeof body.adaptiveAccuracy === 'number' ? body.adaptiveAccuracy : null
+        });
+
+        if (prepared.unavailable) {
+          return res.status(200).json({
+            success: true,
+            unavailable: true,
+            insufficientPool: Boolean(prepared.insufficientPool),
+            poolExhausted: Boolean(prepared.poolExhausted),
+            availableTotal: prepared.availableTotal,
+            availableAnimeCount: prepared.availableAnimeCount,
+            availableCharacterCount: prepared.availableCharacterCount,
+            requestedRounds: prepared.requestedRounds,
+            alternatives: prepared.alternatives || [],
+            limitationNote: prepared.limitationNote,
+            preparationSummary: prepared.preparationSummary
+          });
+        }
+
+        return res.status(200).json({
+          success: true,
+          unavailable: false,
+          limitationNote: prepared.limitationNote || null,
+          data: {
+            ...prepared.challengePublic,
+            roundToken: prepared.roundToken,
+            preparationSummary: prepared.preparationSummary
+          }
+        });
+      } catch (err) {
+        console.error('Challenge start POST error:', err);
+        return res.status(500).json({ success: false, error: 'Failed to prepare challenge round.' });
+      }
+    }
 
     if (!roundToken || typeof roundToken !== 'string') {
       return res.status(400).json({ success: false, error: 'roundToken is required.' });

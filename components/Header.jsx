@@ -1,8 +1,10 @@
 // components/Header.jsx
 import React, { useState } from 'react';
-import { Search, User, HelpCircle, Image as ImageIcon, BookmarkCheck, Sparkles, Cpu, ChevronDown, ChevronUp, CheckCircle, AlertCircle } from 'lucide-react';
+import { Search, HelpCircle, BookmarkCheck, Sparkles, Cpu, ChevronDown, ChevronUp, AlertCircle, Compass } from 'lucide-react';
 
 export default function Header({
+  activeSection = 'recall',
+  onSelectSection,
   currentMode,
   onSelectMode,
   isDemoMode,
@@ -221,51 +223,50 @@ export default function Header({
         </div>
       )}
 
-      {/* Navigation Mode Tabs */}
-      <nav className="nav-tabs" aria-label="Search Modes">
+      {/* Primary Four-Section Navigation */}
+      <nav className="nav-tabs" aria-label="Primary Navigation">
         <button
-          className={`nav-tab ${currentMode === 'story' ? 'active' : ''}`}
-          onClick={() => onSelectMode('story')}
-          aria-label="Story or Scene Search"
+          type="button"
+          data-testid="nav-recall"
+          className={`nav-tab ${activeSection === 'recall' ? 'active' : ''}`}
+          onClick={() => onSelectSection ? onSelectSection('recall') : onSelectMode?.('story')}
+          aria-label="Recall"
         >
           <Search size={15} />
-          Story or Scene
+          Recall
         </button>
 
         <button
-          className={`nav-tab ${currentMode === 'character' ? 'active' : ''}`}
-          onClick={() => onSelectMode('character')}
-          aria-label="Character Finder"
+          type="button"
+          data-testid="nav-discover"
+          className={`nav-tab ${activeSection === 'discover' ? 'active' : ''}`}
+          onClick={() => onSelectSection ? onSelectSection('discover') : onSelectMode?.('discover')}
+          aria-label="Discover"
         >
-          <User size={15} />
-          Character
+          <Compass size={15} />
+          Discover
         </button>
 
         <button
-          className={`nav-tab ${currentMode === 'screenshot' ? 'active' : ''}`}
-          onClick={() => onSelectMode('screenshot')}
-          aria-label="Screenshot Search"
-        >
-          <ImageIcon size={15} />
-          Screenshot
-        </button>
-
-        <button
-          className={`nav-tab ${currentMode === 'mystery' ? 'active' : ''}`}
-          onClick={() => onSelectMode('mystery')}
-          aria-label="Anime Challenges"
+          type="button"
+          data-testid="nav-challenges"
+          className={`nav-tab ${activeSection === 'challenges' ? 'active' : ''}`}
+          onClick={() => onSelectSection ? onSelectSection('challenges') : onSelectMode?.('mystery')}
+          aria-label="Challenges"
         >
           <HelpCircle size={15} />
-          Anime Challenges
+          Challenges
         </button>
 
         <button
-          className={`nav-tab ${currentMode === 'history' ? 'active' : ''}`}
-          onClick={() => onSelectMode('history')}
-          aria-label="Saved Discoveries"
+          type="button"
+          data-testid="nav-collection"
+          className={`nav-tab ${activeSection === 'collection' ? 'active' : ''}`}
+          onClick={() => onSelectSection ? onSelectSection('collection') : onSelectMode?.('history')}
+          aria-label="My Collection"
         >
           <BookmarkCheck size={15} />
-          Saved Discoveries
+          My Collection
         </button>
       </nav>
     </header>
