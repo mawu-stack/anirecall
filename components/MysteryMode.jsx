@@ -23,6 +23,7 @@ import {
   ExternalLink,
   AlertTriangle
 } from 'lucide-react';
+import { formatChallengePreparationSummary } from '../lib/challenge-format';
 import { LOCAL_POSTER_FALLBACK, handleImageFallback } from '../lib/image-fallback';
 
 const MODE_OPTIONS = [
@@ -444,7 +445,9 @@ export default function MysteryMode({ onSelectAnime }) {
         </p>
 
         {/* Collapsible Question Preparation Activity (Answer-Free) */}
-        {prepSummary && (
+        {prepSummary && (() => {
+          const prepDisplay = formatChallengePreparationSummary(prepSummary);
+          return (
           <div style={{ marginBottom: '1rem', border: '1px solid var(--border-subtle)', borderRadius: 'var(--radius-md)', background: 'var(--bg-input)' }}>
             <button
               type="button"
@@ -470,10 +473,10 @@ export default function MysteryMode({ onSelectAnime }) {
               <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}>
                 {showPrepDetails ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
                 <ShieldCheck size={14} color="var(--accent-cyan)" />
-                Question Preparation: <strong>{prepSummary.executionMode === 'ai_curated' ? 'AI Curator & Verifier' : (prepSummary.executionMode === 'unavailable' ? 'Unavailable' : 'Verified Static Pool')}</strong>
+                Question Preparation: <strong>{prepDisplay.modeLabel}</strong>
                 {prepSummary.revisionCount > 0 && ' • Revised once'}
               </span>
-              <span style={{ color: 'var(--text-muted)' }}>Outcome: {prepSummary.verificationOutcome}</span>
+              <span style={{ color: 'var(--text-muted)' }}>Outcome: {prepDisplay.outcomeLabel}</span>
             </button>
 
             {showPrepDetails && (
@@ -494,7 +497,8 @@ export default function MysteryMode({ onSelectAnime }) {
               </div>
             )}
           </div>
-        )}
+          );
+        })()}
 
         {limitationNote && (
           <div style={{ background: 'var(--warning-bg)', border: '1px solid var(--warning-border)', color: 'var(--warning-text)', borderRadius: 'var(--radius-md)', padding: '0.65rem 0.9rem', fontSize: '0.8rem', marginBottom: '1rem' }}>

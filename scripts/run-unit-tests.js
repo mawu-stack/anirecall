@@ -9,6 +9,7 @@ import { VERIFIED_ANIME_FIXTURES } from '../lib/fixture-catalog.js';
 import { isTextJsonCompatibleModel, classifyGeminiError } from '../lib/gemini-client.js';
 import { sealRoundToken, unsealRoundToken, evaluateChallengeGuess, computeRoundScore } from '../lib/game-security.js';
 import { prepareChallengeRound, processChallengeAction, runDeterministicQuestionChecks } from '../lib/challenge-engine.js';
+import { formatChallengePreparationSummary } from '../lib/challenge-format.js';
 
 let passedCount = 0;
 let failedCount = 0;
@@ -1196,20 +1197,21 @@ async function runUnitTests() {
 
   console.log('\n-----------------------------------------------------');
 
-  // Test 36: Game Agent Collaboration — Curator Rejection, Revision & Discard Fallback
-  console.log('Test 36: Game Agent Collaboration — Curator Rejection, Revision & Discard Fallback');
+  // Test 36: Game Agent Collaboration — Curator Rejection, Revision, Post-Revision AI Verification & Summary Labels
+  console.log('Test 36: Game Agent Collaboration — Curator Rejection, Revision, Post-Revision AI Verification & Summary Labels');
   try {
-    // 36a: Curator proposes leaking hint -> Verifier rejects -> Curator revises -> Approved
-    let curatorCalls = 0;
+    // 36a: Curator proposes -> AI Verifier rejects -> Curator revises -> Deterministic checks pass -> AI Verifier approves revision
+    let verifierCallsA = 0;
+    let revisionCallsA = 0;
     const revRound = await prepareChallengeRound({
       mode: 'guess_anime',
       difficulty: 'casual',
+      roundType: 'test-36a',
       spoilerOptIn: false,
       deps: {
         hasGeminiKey: () => true,
         callGemini: async (prompt, opts) => {
           if (opts.stage === 'gameCurator') {
-            curatorCalls++;
             return JSON.stringify({
               hints: [
                 { stage: 1, label: 'Clue 1', text: 'A series with an iconic notebook.' },
@@ -1218,9 +1220,14 @@ async function runUnitTests() {
             });
           }
           if (opts.stage === 'gameVerifier') {
-            return JSON.stringify({ approved: false, feedback: 'Hint 1 is too vague; make it grounded without spoilers.' });
+            verifierCallsA++;
+            if (verifierCallsA === 1) {
+              return JSON.stringify({ approved: false, feedback: 'Hint 1 is too vague; make it grounded without spoilers.' });
+            }
+            return JSON.stringify({ approved: true, feedback: 'Revised clues are grounded in source evidence.' });
           }
           if (opts.stage === 'gameCuratorRevision') {
+            revisionCallsA++;
             return JSON.stringify({
               hints: [
                 { stage: 1, label: 'Clue 1', text: 'A psychological cat-and-mouse thriller from 2006.' },
@@ -1232,11 +1239,15 @@ async function runUnitTests() {
         }
       }
     });
-    assert(revRound.preparationSummary.revisionCount === 1, 'Game Curator performed 1 revision');
+    assert(revRound.preparationSummary.revisionCount === 1 && revisionCallsA === 1, 'Game Curator performed at most 1 revision');
+    assert(verifierCallsA === 2, `AI Evidence Verifier ran on both initial and revised clues (Got ${verifierCallsA} calls)`);
     assert(
-      revRound.preparationSummary.verificationOutcome === 'revised_and_det_checked' || revRound.preparationSummary.verificationOutcome === 'discarded_fallback',
-      `Handled revision outcome cleanly (Got: ${revRound.preparationSummary.verificationOutcome})`
+      revRound.preparationSummary.verificationOutcome === 'revised_and_ai_verified',
+      `Revised clues approved by AI Evidence Verifier (Got: ${revRound.preparationSummary.verificationOutcome})`
     );
+    const revDisplayA = formatChallengePreparationSummary(revRound.preparationSummary);
+    assert(revDisplayA.modeLabel === 'AI-curated • AI Evidence Verifier approved', `Accurate AI-verified summary label (Got: ${revDisplayA.modeLabel})`);
+    assert(revDisplayA.outcomeLabel === 'Revised and approved by AI Evidence Verifier', `Friendly outcome label (Got: ${revDisplayA.outcomeLabel})`);
 
     // 36b: Deterministic leakage check catches answer in hint
     const leakCheck = runDeterministicQuestionChecks({
@@ -1249,6 +1260,103 @@ async function runUnitTests() {
       distractors: ['A', 'B', 'C']
     });
     assert(leakCheck.valid === false && leakCheck.issues.some(i => i.includes('Answer leakage')), 'Deterministic check blocks answer leakage in hints');
+
+    // 36c: Post-revision AI Evidence Verifier rejects -> revision discarded, static fallback used
+    let verifierCallsC = 0;
+    const revRejected = await prepareChallengeRound({
+      mode: 'guess_anime',
+      difficulty: 'fan',
+      roundType: 'test-36c',
+      spoilerOptIn: false,
+      deps: {
+        hasGeminiKey: () => true,
+        callGemini: async (prompt, opts) => {
+          if (opts.stage === 'gameCurator') {
+            return JSON.stringify({
+              hints: [
+                { stage: 1, label: 'Clue 1', text: 'Initial vague clue.' },
+                { stage: 2, label: 'Clue 2', text: 'Second clue.' }
+              ]
+            });
+          }
+          if (opts.stage === 'gameVerifier') {
+            verifierCallsC++;
+            return JSON.stringify({ approved: false, feedback: 'Unsupported claim in source evidence.' });
+          }
+          if (opts.stage === 'gameCuratorRevision') {
+            return JSON.stringify({
+              hints: [
+                { stage: 1, label: 'Clue 1', text: 'Revised clue with unsupported trivia.' },
+                { stage: 2, label: 'Clue 2', text: 'Another revised clue.' }
+              ]
+            });
+          }
+          return '{}';
+        }
+      }
+    });
+    assert(verifierCallsC === 2, `Post-revision AI Verifier ran and rejected (Got ${verifierCallsC} calls)`);
+    assert(revRejected.preparationSummary.executionMode === 'static_verified', `Rejected revision fell back to static_verified (Got: ${revRejected.preparationSummary.executionMode})`);
+    assert(revRejected.preparationSummary.verificationOutcome === 'discarded_fallback', `Outcome is discarded_fallback (Got: ${revRejected.preparationSummary.verificationOutcome})`);
+    const revDisplayC = formatChallengePreparationSummary(revRejected.preparationSummary);
+    assert(revDisplayC.modeLabel === 'Verified Static Pool' && revDisplayC.outcomeLabel === 'Revision discarded; served verified static question', 'Friendly fallback summary for rejected revision');
+
+    // 36d: Post-revision AI Evidence Verifier times out / unavailable -> static fallback (no AI approval claimed)
+    let verifierCallsD = 0;
+    const revTimeout = await prepareChallengeRound({
+      mode: 'guess_anime',
+      difficulty: 'casual',
+      roundType: 'test-36d',
+      spoilerOptIn: true,
+      deadlineMs: 5000,
+      deps: {
+        hasGeminiKey: () => true,
+        callGemini: async (prompt, opts) => {
+          if (opts.stage === 'gameCurator') {
+            return JSON.stringify({
+              hints: [
+                { stage: 1, label: 'Clue 1', text: 'Initial clue.' },
+                { stage: 2, label: 'Clue 2', text: 'Second clue.' }
+              ]
+            });
+          }
+          if (opts.stage === 'gameVerifier') {
+            verifierCallsD++;
+            if (verifierCallsD === 1) {
+              return JSON.stringify({ approved: false, feedback: 'Needs clearer grounding.' });
+            }
+            const abortErr = new Error('The operation was aborted due to timeout');
+            abortErr.name = 'AbortError';
+            throw abortErr;
+          }
+          if (opts.stage === 'gameCuratorRevision') {
+            return JSON.stringify({
+              hints: [
+                { stage: 1, label: 'Clue 1', text: 'Revised grounded clue one.' },
+                { stage: 2, label: 'Clue 2', text: 'Revised grounded clue two.' }
+              ]
+            });
+          }
+          return '{}';
+        }
+      }
+    });
+    assert(revTimeout.preparationSummary.executionMode === 'static_verified', `Timed-out post-revision verifier fell back to static_verified (Got: ${revTimeout.preparationSummary.executionMode})`);
+    assert(revTimeout.preparationSummary.verificationOutcome === 'verifier_unavailable_fallback', `Outcome is verifier_unavailable_fallback (Got: ${revTimeout.preparationSummary.verificationOutcome})`);
+    assert(!revTimeout.preparationSummary.events.some(e => e.role === 'ai_verifier' && e.outcome.toLowerCase().includes('approved')), 'No AI approval claimed when verifier timed out');
+
+    // 36e: Summary formatter distinguishes deterministic-only vs AI-verified and avoids raw codes
+    const detOnlySummary = formatChallengePreparationSummary({
+      executionMode: 'ai_curated',
+      verificationOutcome: 'revised_and_det_checked',
+      revisionCount: 1,
+      events: [
+        { role: 'curator', action: 'propose_question', outcome: 'Proposed 3 clues.' },
+        { role: 'deterministic_guard', action: 'deterministic_check', outcome: 'Deterministic check passed.' }
+      ]
+    });
+    assert(detOnlySummary.modeLabel === 'AI-curated • Deterministic checks passed', `Deterministic-only summary avoids AI Verifier claim (Got: ${detOnlySummary.modeLabel})`);
+    assert(!detOnlySummary.outcomeLabel.includes('_'), `Outcome label uses friendly wording without underscores (Got: ${detOnlySummary.outcomeLabel})`);
   } catch (err) {
     assert(false, `Test 36 failed with error: ${err.message}`);
   }
