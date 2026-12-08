@@ -34,12 +34,14 @@ export default function CandidateList({
   const [selectedForCompare, setSelectedForCompare] = useState([]);
   const [revealedSpoilers, setRevealedSpoilers] = useState({});
   const [activeDrawerAnime, setActiveDrawerAnime] = useState(null);
+  const [savedCardUids, setSavedCardUids] = useState({});
 
   // Reset comparison selections, open drawer, and spoiler state when starting a new search
   useEffect(() => {
     setSelectedForCompare([]);
     setRevealedSpoilers({});
     setActiveDrawerAnime(null);
+    setSavedCardUids({});
   }, [searchSessionId]);
 
   const getUid = (c) => c?.uid || `${c?.source || 'anilist'}:${c?.id}`;
@@ -224,27 +226,19 @@ export default function CandidateList({
                   padding: '1.2rem'
                 }}
               >
-                {/* Large Poster Artwork (155px x 220px) with interactive drawer click */}
+                {/* Large Poster Artwork (155px x 220px) with layered perspective tilt & drawer expansion */}
                 <div
+                  className="result-poster-wrap"
                   style={{
                     flexShrink: 0,
                     width: '155px',
                     position: 'relative'
                   }}
                 >
+                  <div className="result-poster-layer" aria-hidden="true" />
                   <button
                     type="button"
-                    style={{
-                      position: 'relative',
-                      overflow: 'hidden',
-                      borderRadius: 'var(--radius-md)',
-                      cursor: 'pointer',
-                      border: 'none',
-                      padding: 0,
-                      width: '100%',
-                      display: 'block',
-                      background: 'transparent'
-                    }}
+                    className="result-poster-btn"
                     onClick={() => setActiveDrawerAnime(cand)}
                     title="View full anime details and characters"
                     aria-label={`View full details for ${cand.title}`}
@@ -616,6 +610,21 @@ export default function CandidateList({
                       <Columns size={13} />
                       {isComparing ? 'Selected' : 'Compare'}
                     </button>
+
+                    {onSaveToLater && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onSaveToLater(cand);
+                          setSavedCardUids(prev => ({ ...prev, [candUid]: true }));
+                        }}
+                        className="btn btn-secondary"
+                        style={{ fontSize: '0.82rem', padding: '0.35rem 0.75rem' }}
+                        title="Save to My Collection for later"
+                      >
+                        {savedCardUids[candUid] ? 'Saved' : 'Save'}
+                      </button>
+                    )}
 
                     {onPlayFromAnime && (
                       <button

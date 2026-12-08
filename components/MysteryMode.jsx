@@ -1076,8 +1076,10 @@ export default function MysteryMode({
           <div>
             <div style={{ textAlign: 'center', marginBottom: '1.15rem' }}>
               <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap', marginBottom: '0.35rem' }}>
-                <span className="archive-index" style={{ color: 'var(--accent-cyan)' }}>
-                  {challengeData.questionType === 'character' ? 'SEALED EXHIBIT // CHARACTER' : 'SEALED EXHIBIT // SERIES'}
+                <span className="archive-index" style={{ color: (isSolved || isRevealed) ? 'var(--success-text)' : 'var(--accent-cyan)' }}>
+                  {(isSolved || isRevealed)
+                    ? 'REVEALED EXHIBIT // VERIFIED'
+                    : (challengeData.questionType === 'character' ? 'SEALED EXHIBIT // CHARACTER' : 'SEALED EXHIBIT // SERIES')}
                 </span>
                 <span className="archive-index" style={{ color: 'var(--text-muted)' }}>
                   ATTEMPTS {challengeData.attemptsUsed || 0} / {challengeData.maxAttempts || 5}
@@ -1105,21 +1107,28 @@ export default function MysteryMode({
                     src={challengeData.imageUrl}
                     alt={challengeData.imageKind === 'character_portrait' ? 'Character portrait challenge' : 'Anime poster artwork'}
                     onError={handleImageFallback}
+                    className="challenge-artwork-img"
                     style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block', ...getVisualStyle() }}
                   />
                 </div>
                 <div className="archive-index" style={{ color: 'var(--text-muted)', marginTop: '0.55rem' }}>
                   {challengeData.imageAttribution}
-                  {!revealCompleted && ' • Progressive client-side blur/crop reveal tied to hints'}
+                  {!(isSolved || isRevealed) && ' • Progressive client-side blur/crop reveal tied to hints'}
                 </div>
               </div>
             )}
 
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '0.65rem', marginBottom: '1.15rem' }}>
+            <div className="hint-archive-stack" style={{ marginBottom: '1.15rem' }}>
               {(challengeData.revealedHints || []).map((hint, idx) => (
-                <div key={hint.stage || idx} data-testid={`challenge-hint-${idx + 1}`} className="surface-subcard" style={{ padding: '0.75rem 0.9rem' }}>
-                  <div className="archive-index" style={{ color: 'var(--accent-orange-bright)', marginBottom: '0.25rem' }}>
-                    {hint.label || `Clue ${idx + 1}`}
+                <div
+                  key={hint.stage || idx}
+                  data-testid={`challenge-hint-${idx + 1}`}
+                  className="surface-subcard hint-archive-card hint-card-reveal"
+                >
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', marginBottom: '0.25rem' }}>
+                    <span className="archive-index" style={{ color: 'var(--accent-orange-bright)' }}>
+                      CLUE {String(idx + 1).padStart(2, '0')} // {(hint.label || 'Hint').toUpperCase()}
+                    </span>
                   </div>
                   <div style={{ fontSize: '0.92rem', color: 'var(--text-primary)', lineHeight: 1.45 }}>{hint.text}</div>
                 </div>
@@ -1182,9 +1191,9 @@ export default function MysteryMode({
               </div>
             )}
 
-            {/* Solved / Revealed Card: A) Answer, B) Primary Next Round, C) Optional ExploreThisAnime */}
+            {/* Solved / Revealed Card: A) Answer & Score Breakdown, B) Primary Next Round, C) Optional ExploreThisAnime */}
             {(isSolved || isRevealed) && answerSummary && (
-              <div className="surface-subcard" style={{ borderColor: isSolved ? 'var(--success-border)' : 'var(--border-subtle)', marginTop: '0.5rem' }}>
+              <div data-testid="challenge-answer-reveal" className="surface-subcard fade-in" style={{ borderColor: isSolved ? 'var(--success-border)' : 'var(--border-subtle)', marginTop: '0.5rem' }}>
                 <div className="section-header" style={{ marginBottom: '0.75rem' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
                     {isSolved ? <CheckCircle2 size={20} color="var(--success-text)" /> : <Eye size={20} color="var(--text-muted)" />}
@@ -1195,15 +1204,31 @@ export default function MysteryMode({
 
                   {/* Hierarchy B: Primary Progression Action */}
                   {sessionLength > 1 || (practiceQueue && practiceQueue.length > 0) ? (
-                    <button type="button" onClick={handleAdvanceSession} className="btn btn-primary" style={{ fontSize: '0.84rem', fontWeight: 700 }}>
+                    <button type="button" data-testid="challenge-next-round-btn" onClick={handleAdvanceSession} className="btn btn-primary" style={{ fontSize: '0.84rem', fontWeight: 700 }}>
                       {roundIndex >= sessionLength ? 'View Session Summary' : `Next Round (${roundIndex + 1}/${sessionLength})`}
                       <ArrowRight size={14} />
                     </button>
                   ) : (
-                    <button type="button" onClick={() => startNewRound(challengeMode, difficulty, roundType, spoilerOptIn, { resetSession: true })} className="btn btn-primary" style={{ fontSize: '0.84rem', fontWeight: 700 }}>
+                    <button type="button" data-testid="challenge-play-another-btn" onClick={() => startNewRound(challengeMode, difficulty, roundType, spoilerOptIn, { resetSession: true })} className="btn btn-primary" style={{ fontSize: '0.84rem', fontWeight: 700 }}>
                       <RotateCcw size={13} /> Play Another
                     </button>
                   )}
+                </div>
+
+                {/* Understandable Score Breakdown */}
+                <div data-testid="challenge-score-breakdown" className="pill-row" style={{ marginBottom: '0.85rem', fontSize: '0.74rem' }}>
+                  <span className="badge badge-demo">
+                    Hints used: <strong>{Math.max(0, (challengeData.revealedHints?.length || 1) - 1)}</strong>
+                  </span>
+                  <span className="badge badge-demo">
+                    Multiple choice: <strong>{choiceOptions ? 'Yes (-20 pts)' : 'No'}</strong>
+                  </span>
+                  <span className="badge badge-demo">
+                    Attempts: <strong>{challengeData.attemptsUsed || 0} / {challengeData.maxAttempts || 5}</strong>
+                  </span>
+                  <span className="badge badge-demo" style={{ borderColor: isSolved ? 'var(--success-border)' : 'var(--border-subtle)' }}>
+                    Awarded: <strong>{isSolved ? `+${lastAwarded} pts` : '0 pts'}</strong>
+                  </span>
                 </div>
 
                 <div style={{ display: 'flex', gap: '0.9rem', flexWrap: 'wrap' }}>

@@ -695,6 +695,111 @@ header {
 }
 
 /* Mobile Bottom Navigation (Hidden on Desktop) */
+.result-poster-wrap {
+  position: relative;
+  perspective: 720px;
+}
+
+.result-poster-layer {
+  position: absolute;
+  inset: 6px -6px 38px 6px;
+  border-radius: var(--radius-md);
+  border: 1px solid rgba(255, 90, 31, 0.25);
+  background: rgba(23, 26, 36, 0.65);
+  pointer-events: none;
+  transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.2s ease;
+}
+
+.result-poster-btn {
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  border: none;
+  padding: 0;
+  width: 100%;
+  display: block;
+  background: transparent;
+  transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.22s ease;
+}
+
+.result-poster-btn:hover,
+.result-poster-btn:focus-visible {
+  transform: rotateY(-5deg) rotateX(2deg) translateY(-2px);
+  box-shadow: 0 16px 32px rgba(0, 0, 0, 0.52);
+  outline: 2px solid var(--accent-signal);
+  outline-offset: 2px;
+}
+
+.result-poster-wrap:hover .result-poster-layer {
+  transform: translate(3px, 3px);
+  border-color: rgba(255, 90, 31, 0.55);
+}
+
+.reduced-motion .result-poster-btn,
+.reduced-motion .result-poster-btn:hover,
+.reduced-motion .result-poster-btn:focus-visible,
+.reduced-motion .result-poster-layer,
+.reduced-motion .result-poster-wrap:hover .result-poster-layer {
+  transition: none !important;
+  transform: none !important;
+}
+
+/* Phase 2: Layered Challenge Hint Stack */
+.hint-archive-stack {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 0.7rem;
+}
+
+.hint-archive-card {
+  padding: 0.78rem 0.95rem;
+  border-left: 3px solid rgba(255, 90, 31, 0.65);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.28);
+}
+
+.hint-card-reveal {
+  animation: fadeIn 0.24s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.challenge-artwork-img {
+  transition: filter 0.35s ease, transform 0.35s ease;
+}
+
+.reduced-motion .hint-card-reveal,
+.reduced-motion .challenge-artwork-img,
+.reduced-motion .spotlight-crossfade,
+.reduced-motion .discover-cover-btn,
+.reduced-motion .discover-cover-btn:hover,
+.reduced-motion .discover-cover-btn:focus-visible {
+  animation: none !important;
+  transition: none !important;
+  transform: none !important;
+}
+
+/* Phase 3: Discover Spotlight Crossfade & Cover Depth */
+.spotlight-crossfade {
+  animation: fadeIn 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.discover-cover-btn {
+  border: none;
+  padding: 0;
+  background: transparent;
+  cursor: pointer;
+  display: block;
+  width: 100%;
+  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.discover-cover-btn:hover,
+.discover-cover-btn:focus-visible {
+  transform: perspective(650px) rotateY(-4deg) translateY(-2px);
+  outline: 2px solid var(--accent-signal);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+
 .mobile-bottom-nav {
   display: none;
 }

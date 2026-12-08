@@ -1682,6 +1682,232 @@ async function runUnitTests() {
     assert(false, `Test 45 failed with error: ${err.message}`);
   }
 
+  console.log('\n-----------------------------------------------------');
+  console.log('Test 46: Visual Familiarity Soft Cue & Discriminating Strong-Match Gate');
+  try {
+    const sampleCand = {
+      id: 9253,
+      uid: 'mal:9253',
+      title: 'Steins;Gate',
+      year: 2011,
+      format: 'TV',
+      studio: 'White Fox',
+      genres: ['Sci-Fi', 'Thriller'],
+      synopsis: 'A scientist invents a microwave that sends text messages to the past.'
+    };
+    const visualOnlyEval = evaluateCandidateAgainstClues(sampleCand, [
+      { category: 'visual_similarity', text: 'Visual style similar to "Steins;Gate"', confidence: 'maybe', refTitle: 'Steins;Gate', refGenres: ['Sci-Fi'], refStudio: 'White Fox' },
+      { category: 'genre', text: 'Sci-Fi', confidence: 'maybe' },
+      { category: 'approx_year', text: 'Around 2011', confidence: 'maybe' }
+    ], 'story');
+    assert(visualOnlyEval.matchTier !== 'Strong match', `Visual familiarity + genre/year alone is not Strong match (Got: ${visualOnlyEval.matchTier})`);
+    assert(visualOnlyEval.unverifiedClues.some(u => u.includes('Poster looked familiar')), 'Explicitly notes poster familiarity is not scene proof');
+
+    const withSceneEval = evaluateCandidateAgainstClues(sampleCand, [
+      { category: 'scene', text: 'microwave sends text messages to the past', confidence: 'sure' },
+      { category: 'approx_year', text: 'Around 2011', confidence: 'sure' }
+    ], 'story');
+    assert(withSceneEval.matchTier === 'Strong match', `Discriminating scene clue + year promotes to Strong match (Got: ${withSceneEval.matchTier})`);
+  } catch (err) {
+    assert(false, `Test 46 failed with error: ${err.message}`);
+  }
+
+  console.log('\n-----------------------------------------------------');
+  console.log('Test 47: Visual Familiarity Affinity Does Not Stack Duplicate Boosts');
+  try {
+    const sampleCand = {
+      id: 1,
+      uid: 'mal:1',
+      title: 'Cowboy Bebop',
+      year: 1998,
+      format: 'TV',
+      studio: 'Sunrise',
+      genres: ['Sci-Fi', 'Action'],
+      synopsis: 'Space bounty hunters travel across the solar system.'
+    };
+    const singleEval = evaluateCandidateAgainstClues(sampleCand, [
+      { category: 'visual_similarity', text: 'Visual affinity with "Cowboy Bebop"', confidence: 'maybe', refTitle: 'Cowboy Bebop', refGenres: ['Sci-Fi'], refStudio: 'Sunrise' }
+    ], 'story');
+    const repeatedEval = evaluateCandidateAgainstClues(sampleCand, [
+      { category: 'visual_similarity', text: 'Visual affinity with "Cowboy Bebop"', confidence: 'maybe', refTitle: 'Cowboy Bebop', refGenres: ['Sci-Fi'], refStudio: 'Sunrise' },
+      { category: 'visual_similarity', text: 'Visual affinity with "Cowboy Bebop" 2', confidence: 'maybe', refTitle: 'Cowboy Bebop', refGenres: ['Sci-Fi'], refStudio: 'Sunrise' }
+    ], 'story');
+    assert(singleEval.score === 3 && repeatedEval.score === 3, `Repeated visual_similarity clues do not stack score boosts (Single: ${singleEval.score}, Repeated: ${repeatedEval.score})`);
+  } catch (err) {
+    assert(false, `Test 47 failed with error: ${err.message}`);
+  }
+
+  console.log('\n-----------------------------------------------------');
+  console.log('Test 48: Pre-Reveal Character Bio Leakage Prevention & Markdown Normalization');
+  try {
+    const {
+      normalizeCatalogText,
+      hasAnswerLeakage,
+      buildStaticCharacterQuestion,
+      runDeterministicQuestionChecks
+    } = await import('../lib/challenge-engine.js');
+
+    const rawBio = '__Height:__ 151 cm (4\'11") __Combat Style:__ Insect Breathing. Shinobu is a demon slayer and the Insect Pillar of the Demon Killing Corps. ~!secret spoiler!~';
+    const norm = normalizeCatalogText(rawBio);
+    assert(!norm.includes('__') && !norm.includes('secret spoiler'), `Markdown & spoiler tags normalized safely: "${norm}"`);
+    assert(hasAnswerLeakage('Shinobu is a demon slayer', 'Shinobu Kochou', ['Kochou']), 'Detects given-name leakage');
+    assert(hasAnswerLeakage('Kocho uses Insect Breathing', 'Shinobu Kochou', ['Kochou']), 'Detects romanization variant leakage (Kocho/Kochou)');
+    assert(!hasAnswerLeakage('The character uses a sword while fighting demons.', 'Sin', []), 'Word-boundary guard avoids false positive on substring "using" for short name "Sin"');
+
+    const shinobuRecord = {
+      id: 'anilist-char:126401',
+      name: 'Shinobu Kochou',
+      aliases: ['Insect Hashira'],
+      role: 'SUPPORTING',
+      favourites: 4200,
+      imageUrl: 'https://s4.anilist.co/file/anilistcdn/character/large/b126401.png',
+      description: normalizeCatalogText(rawBio),
+      animeTitle: 'Demon Slayer: Kimetsu no Yaiba',
+      animeAliases: ['Kimetsu no Yaiba'],
+      animeYear: 2019,
+      animeFormat: 'TV',
+      sourceUrl: 'https://anilist.co/character/126401/Shinobu-Kochou',
+      sourceProvider: 'AniList'
+    };
+
+    const pool = [
+      shinobuRecord,
+      { name: 'Nezuko Kamado', animeTitle: 'Demon Slayer: Kimetsu no Yaiba' },
+      { name: 'Tanjiro Kamado', animeTitle: 'Demon Slayer: Kimetsu no Yaiba' },
+      { name: 'Giyu Tomioka', animeTitle: 'Demon Slayer: Kimetsu no Yaiba' }
+    ];
+    const q = buildStaticCharacterQuestion(shinobuRecord, pool, { mode: 'guess_character', difficulty: 'casual' });
+    const validation = runDeterministicQuestionChecks(q, { spoilerOptIn: false });
+    assert(validation.valid, `Static character question passes deterministic leakage check (issues: ${validation.issues.join('; ')})`);
+    assert(q.hints.every(h => !/shinobu|kochou|__|https?:\/\//i.test(h.text)), 'All pre-reveal hints are free of name leakage, raw markdown, and URLs');
+    assert(q.answerSummary.explanation.includes('Insect Breathing') && !q.answerSummary.explanation.includes('__'), 'Post-reveal explanation stays readable and normalized');
+  } catch (err) {
+    assert(false, `Test 48 failed with error: ${err.message}`);
+  }
+
+  console.log('\n-----------------------------------------------------');
+  console.log('Test 49: Spoiler Content Removal & Policy Separation in normalizeCatalogText');
+  try {
+    const { stripSpoilerMarkup, normalizeCatalogText } = await import('../lib/challenge-engine.js');
+    const raw = 'Public bio. ~!Secret plot twist that spoils the ending!~ Visible suffix.';
+    const stripped = stripSpoilerMarkup(raw, { allowSpoilers: false });
+    assert(!stripped.includes('Secret plot twist') && !stripped.includes('~!'), 'Removes enclosed content when spoilers are disabled');
+    const normalizedHidden = normalizeCatalogText(raw, { allowSpoilers: false });
+    assert(normalizedHidden === 'Public bio. Visible suffix.', `Normalized text omits hidden spoiler content (Got: "${normalizedHidden}")`);
+    const normalizedShown = normalizeCatalogText(raw, { allowSpoilers: true });
+    assert(normalizedShown.includes('Secret plot twist') && !normalizedShown.includes('~!'), 'Preserves spoiler content when allowSpoilers is true');
+  } catch (err) {
+    assert(false, `Test 49 failed with error: ${err.message}`);
+  }
+
+  console.log('\n-----------------------------------------------------');
+  console.log('Test 50: Phase 4 Music Parsing, Mocked Retrieval States, Caching & Deduplication');
+  try {
+    const {
+      parseThemeEntry,
+      buildThemeSearchQuery,
+      fetchVerifiedThemesFromJikan,
+      resetThemeCacheForTests
+    } = await import('../lib/external-resources.js');
+
+    // 50a: Structured & imperfect theme string parsing
+    const std = parseThemeEntry('1: "Tank!" by The Seatbelts (eps 1-26)');
+    assert(std.parsed === true && std.sequence === 1 && std.title === 'Tank!' && std.artist === 'The Seatbelts' && std.episodes === 'eps 1-26', 'Parses standard Jikan OP string cleanly');
+    const odd = parseThemeEntry('Unusual Raw Theme Entry [TV ver.]');
+    assert(odd.parsed === false && odd.raw === 'Unusual Raw Theme Entry [TV ver.]', 'Preserves raw string verbatim when uncertain');
+    const qStr = buildThemeSearchQuery('Cowboy Bebop', std);
+    assert(qStr === 'Tank! The Seatbelts Cowboy Bebop', `Search query combines song + artist + anime (Got: "${qStr}")`);
+
+    // 50b: Missing MAL ID
+    resetThemeCacheForTests();
+    const missingRes = await fetchVerifiedThemesFromJikan(null);
+    assert(missingRes.status === 'missing_id', `Missing MAL ID returns missing_id (Got: ${missingRes.status})`);
+
+    // 50c: Timeout, 429, and 500 are NOT cached as permanent empty results; Retry succeeds
+    resetThemeCacheForTests();
+    const timeoutRes = await fetchVerifiedThemesFromJikan(1, {
+      timeoutMs: 30,
+      fetchImpl: (_url, opts) => new Promise((_, reject) => {
+        opts.signal.addEventListener('abort', () => {
+          const err = new Error('Aborted');
+          err.name = 'AbortError';
+          reject(err);
+        });
+      })
+    });
+    assert(timeoutRes.status === 'timeout', `Timeout returns timeout status (Got: ${timeoutRes.status})`);
+
+    const errRes = await fetchVerifiedThemesFromJikan(1, {
+      fetchImpl: async () => ({ ok: false, status: 503 })
+    });
+    assert(errRes.status === 'provider_error', `503 returns provider_error without being poisoned by prior timeout (Got: ${errRes.status})`);
+
+    const rateRes = await fetchVerifiedThemesFromJikan(1, {
+      fetchImpl: async () => ({ ok: false, status: 429, headers: { get: () => '1' } })
+    });
+    assert(rateRes.status === 'rate_limited', `429 returns rate_limited (Got: ${rateRes.status})`);
+
+    // Force refresh after transient failures succeeds and caches
+    let okCalls = 0;
+    const okFetch = async () => {
+      okCalls++;
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          data: {
+            openings: ['1: "Tank!" by The Seatbelts (eps 1-26)'],
+            endings: ['1: "THE REAL FOLK BLUES" by The Seatbelts (eps 1-12, 14-25)']
+          }
+        })
+      };
+    };
+    resetThemeCacheForTests();
+    const [conc1, conc2] = await Promise.all([
+      fetchVerifiedThemesFromJikan(1, { fetchImpl: okFetch }),
+      fetchVerifiedThemesFromJikan(1, { fetchImpl: okFetch })
+    ]);
+    assert(okCalls === 1, `Concurrent in-flight requests deduplicated to 1 fetch (Calls: ${okCalls})`);
+    assert(conc1.status === 'ok' && conc2.status === 'ok' && conc1.parsedOpenings[0].title === 'Tank!', 'Both concurrent callers receive parsed themes');
+
+    const cachedHit = await fetchVerifiedThemesFromJikan(1, { fetchImpl: okFetch });
+    assert(cachedHit.cached === true && okCalls === 1, 'Subsequent lookup serves from cache without extra fetch');
+
+    // 50d: Genuinely empty metadata
+    resetThemeCacheForTests();
+    const emptyRes = await fetchVerifiedThemesFromJikan(99999, {
+      fetchImpl: async () => ({ ok: true, status: 200, json: async () => ({ data: { openings: [], endings: [] } }) })
+    });
+    assert(emptyRes.status === 'empty' && emptyRes.openings.length === 0 && emptyRes.endings.length === 0, 'Genuinely empty Jikan 200 returns empty status');
+
+    // 50e: Shared in-flight cancellation safety (one caller aborting does not cancel another active caller)
+    resetThemeCacheForTests();
+    const callerAController = new AbortController();
+    const delayedFetch = async () => {
+      await new Promise(r => setTimeout(r, 40));
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          data: {
+            openings: ['1: "Hacking to the Gate" by Kanako Itou'],
+            endings: []
+          }
+        })
+      };
+    };
+    const pA = fetchVerifiedThemesFromJikan(9253, { fetchImpl: delayedFetch, signal: callerAController.signal })
+      .then(() => 'resolved')
+      .catch(e => e.name);
+    const pB = fetchVerifiedThemesFromJikan(9253, { fetchImpl: delayedFetch });
+    callerAController.abort();
+    const [resA, resB] = await Promise.all([pA, pB]);
+    assert(resA === 'AbortError', `Aborted caller A rejects with AbortError (Got: ${resA})`);
+    assert(resB.status === 'ok' && resB.parsedOpenings[0]?.title === 'Hacking to the Gate', 'Active caller B still resolves shared in-flight request');
+  } catch (err) {
+    assert(false, `Test 50 failed with error: ${err.message}`);
+  }
+
   if (capturedRevisionTrace) {
     console.log('\n--- SAMPLE SANITIZED MOCKED REVISION TRACE ---');
     console.log(JSON.stringify(capturedRevisionTrace, null, 2));

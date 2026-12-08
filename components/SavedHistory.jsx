@@ -2,7 +2,7 @@
 // My Collection: Personal visual archive with Found Anime, Anime I Know, Saved for Later,
 // Missed Questions, multi-select challenge pool creation, filters, and safe localStorage disclosure.
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { LOCAL_POSTER_FALLBACK, handleImageFallback } from '../lib/image-fallback';
 import {
   BookmarkCheck, Trash2, RotateCcw, LayoutGrid, List, Info, Play, AlertTriangle, CheckSquare, Square
@@ -21,6 +21,7 @@ export default function SavedHistory({
   historyItems = [],
   onReopenSearch,
   onDeleteItem,
+  onRestoreItem,
   onClearAll,
   onPlayAnimePool,
   onPracticeMissed,
@@ -32,6 +33,8 @@ export default function SavedHistory({
   const [filterText, setFilterText] = useState('');
   const [selectedIds, setSelectedIds] = useState([]);
   const [activeDrawerAnime, setActiveDrawerAnime] = useState(null);
+  const [lastDeleted, setLastDeleted] = useState(null);
+  const [confirmClearTab, setConfirmClearTab] = useState(false);
 
   const foundAnime = collection?.foundAnime || historyItems || [];
   const animeIKnow = collection?.animeIKnow || [];
@@ -59,6 +62,32 @@ export default function SavedHistory({
         return String(title || '').toLowerCase().includes(filterText.trim().toLowerCase());
       })
     : rawItems;
+
+  // Prevent filtering or deletion from leaving stale hidden selections
+  useEffect(() => {
+    const visibleIds = new Set(currentItems.map(item => item.id));
+    setSelectedIds(prev => {
+      const next = prev.filter(id => visibleIds.has(id));
+      return next.length === prev.length ? prev : next;
+    });
+  }, [activeTab, filterText, rawItems.length]);
+
+  const handleRemoveWithUndo = (bucket, item) => {
+    if (!item) return;
+    setSelectedIds(prev => prev.filter(id => id !== item.id));
+    setLastDeleted({
+      bucket,
+      item,
+      label: bucket === 'missedQuestions' ? item.answer : (item.anime?.title || 'Item')
+    });
+    onDeleteItem?.(bucket, item.id);
+  };
+
+  const handleUndoDelete = () => {
+    if (!lastDeleted) return;
+    onRestoreItem?.(lastDeleted.bucket, lastDeleted.item);
+    setLastDeleted(null);
+  };
 
   const toggleSelect = (id) => {
     setSelectedIds(prev => (prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]));
@@ -90,9 +119,42 @@ export default function SavedHistory({
                 </button>
               </>
             )}
-            <button type="button" onClick={() => onClearAll?.(activeTab)} className="btn btn-danger" style={{ padding: '0.32rem 0.7rem', fontSize: '0.76rem' }}>
-              <Trash2 size={13} /> Reset Tab
-            </button>
+            {confirmClearTab ? (
+              <div className="pill-row">
+                <button
+                  type="button"
+                  data-testid="confirm-clear-tab-btn"
+                  onClick={() => {
+                    onClearAll?.(activeTab);
+                    setSelectedIds([]);
+                    setConfirmClearTab(false);
+                  }}
+                  className="btn btn-danger"
+                  style={{ padding: '0.32rem 0.7rem', fontSize: '0.76rem' }}
+                >
+                  Confirm Clear ({rawItems.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setConfirmClearTab(false)}
+                  className="btn btn-ghost"
+                  style={{ padding: '0.32rem 0.6rem', fontSize: '0.76rem' }}
+                >
+                  Cancel
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                data-testid="reset-tab-btn"
+                disabled={rawItems.length === 0}
+                onClick={() => setConfirmClearTab(true)}
+                className="btn btn-danger"
+                style={{ padding: '0.32rem 0.7rem', fontSize: '0.76rem', opacity: rawItems.length === 0 ? 0.5 : 1 }}
+              >
+                <Trash2 size={13} /> Reset Tab
+              </button>
+            )}
           </div>
         </div>
 
@@ -102,13 +164,42 @@ export default function SavedHistory({
               key={tab.id}
               type="button"
               data-testid={`collection-tab-${tab.id}`}
-              onClick={() => { setActiveTab(tab.id); setSelectedIds([]); }}
+              onClick={() => { setActiveTab(tab.id); setSelectedIds([]); setConfirmClearTab(false); }}
               className={`pill-btn ${activeTab === tab.id ? 'active' : ''}`}
             >
               {tab.label} ({counts[tab.id]})
             </button>
           ))}
         </div>
+
+        {lastDeleted && (
+          <div
+            data-testid="collection-undo-banner"
+            className="notice-banner info section-header fade-in"
+            style={{ marginBottom: '0.85rem' }}
+          >
+            <span>Removed <strong>{lastDeleted.label}</strong> from collection.</span>
+            <div className="pill-row">
+              <button
+                type="button"
+                data-testid="collection-undo-btn"
+                onClick={handleUndoDelete}
+                className="btn btn-primary"
+                style={{ fontSize: '0.75rem', padding: '0.26rem 0.65rem' }}
+              >
+                <RotateCcw size={12} /> Undo
+              </button>
+              <button
+                type="button"
+                onClick={() => setLastDeleted(null)}
+                className="btn btn-ghost"
+                style={{ fontSize: '0.74rem', padding: '0.24rem 0.5rem' }}
+              >
+                Dismiss
+              </button>
+            </div>
+          </div>
+        )}
 
         {/* Filter & Multi-Select Challenge Pool Bar */}
         <div className="notice-banner section-header" style={{ marginBottom: '1rem' }}>
@@ -167,7 +258,7 @@ export default function SavedHistory({
                     </p>
                   )}
                 </div>
-                <button type="button" onClick={() => onDeleteItem?.('missedQuestions', item.id)} className="btn btn-ghost" style={{ fontSize: '0.74rem', color: 'var(--danger-text)' }}>
+                <button type="button" onClick={() => handleRemoveWithUndo('missedQuestions', item)} className="btn btn-ghost" style={{ fontSize: '0.74rem', color: 'var(--danger-text)' }}>
                   <Trash2 size={13} /> Delete
                 </button>
               </div>
@@ -207,6 +298,7 @@ export default function SavedHistory({
                   <div style={{ display: 'flex', gap: '0.3rem', flexWrap: 'wrap' }}>
                     <button
                       type="button"
+                      aria-pressed={isSelected}
                       onClick={() => toggleSelect(item.id)}
                       className="btn btn-secondary"
                       style={{ fontSize: '0.71rem', padding: '0.25rem 0.45rem' }}
@@ -222,7 +314,7 @@ export default function SavedHistory({
                     <button type="button" onClick={() => setActiveDrawerAnime(item.anime)} className="btn btn-secondary" style={{ fontSize: '0.71rem', padding: '0.25rem 0.45rem' }} aria-label={`Details for ${item.anime?.title}`}>
                       <Info size={12} />
                     </button>
-                    <button type="button" onClick={() => onDeleteItem?.(activeTab, item.id)} className="btn btn-ghost" style={{ fontSize: '0.71rem', padding: '0.25rem 0.42rem', color: 'var(--danger-text)' }} aria-label={`Remove ${item.anime?.title}`}>
+                    <button type="button" onClick={() => handleRemoveWithUndo(activeTab, item)} className="btn btn-ghost" style={{ fontSize: '0.71rem', padding: '0.25rem 0.42rem', color: 'var(--danger-text)' }} aria-label={`Remove ${item.anime?.title}`}>
                       <Trash2 size={12} />
                     </button>
                   </div>
@@ -252,7 +344,7 @@ export default function SavedHistory({
                   <button type="button" onClick={() => setActiveDrawerAnime(item.anime)} className="btn btn-secondary" style={{ fontSize: '0.74rem', padding: '0.28rem 0.55rem' }}>
                     Details
                   </button>
-                  <button type="button" onClick={() => onDeleteItem?.(activeTab, item.id)} className="btn btn-ghost" style={{ fontSize: '0.74rem', color: 'var(--danger-text)' }} aria-label={`Remove ${item.anime?.title}`}>
+                  <button type="button" onClick={() => handleRemoveWithUndo(activeTab, item)} className="btn btn-ghost" style={{ fontSize: '0.74rem', color: 'var(--danger-text)' }} aria-label={`Remove ${item.anime?.title}`}>
                     <Trash2 size={13} />
                   </button>
                 </div>

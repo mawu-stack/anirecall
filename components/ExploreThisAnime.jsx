@@ -3,28 +3,23 @@
 // Music from the anime (verified Jikan OP/ED metadata, spoiler-aware),
 // Explained recommendations (metadata similarity vs. community), and Related characters.
 
-import React, { useState, useEffect } from 'react';
-import { Music, Sparkles, Users, ExternalLink, Bookmark, Play, ChevronDown, ChevronRight } from 'lucide-react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { Music, Sparkles, Users, ExternalLink, Bookmark, Play, ChevronDown, ChevronRight, RefreshCw } from 'lucide-react';
 import { LOCAL_POSTER_FALLBACK, handleImageFallback } from '../lib/image-fallback';
 import { normalizeAnswerText } from '../lib/game-security';
+import { parseThemeEntry, buildThemeSearchQuery } from '../lib/external-resources';
+
+const clientThemeCache = new Map();
+const MAX_THEME_RETRIES = 3;
 
 export function buildSongSearchQuery(animeTitle, rawTheme = '') {
-  const cleanedTheme = String(rawTheme || '')
-    .replace(/^\d+:\s*/, '')
-    .replace(/\(eps?[^)]*\)/gi, '')
-    .replace(/["“”]/g, '')
-    .replace(/\s+by\s+/i, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
-  if (cleanedTheme) {
-    return `${cleanedTheme} ${animeTitle || ''}`.trim();
-  }
-  return `${animeTitle || ''} anime theme`.trim();
+  return buildThemeSearchQuery(animeTitle, rawTheme);
 }
 
 export default function ExploreThisAnime({
   animeUid = '',
   animeTitle = '',
+  malId = null,
   spoilerOptIn = false,
   initialDetails = null,
   onSaveForLater,
@@ -36,14 +31,25 @@ export default function ExploreThisAnime({
   const [expanded, setExpanded] = useState(defaultExpanded);
   const [details, setDetails] = useState(initialDetails);
   const [loading, setLoading] = useState(false);
+  const [themeState, setThemeState] = useState({ status: 'idle', data: null });
+  const [themeRetryCount, setThemeRetryCount] = useState(0);
   const [showLaterThemes, setShowLaterThemes] = useState(Boolean(spoilerOptIn));
   const [selectedCharIdx, setSelectedCharIdx] = useState(0);
+  const themeReqSeqRef = useRef(0);
+  const themeAbortRef = useRef(null);
+
+  useEffect(() => {
+    setSelectedCharIdx(0);
+    setThemeRetryCount(0);
+    setShowLaterThemes(Boolean(spoilerOptIn));
+  }, [animeUid, animeTitle, malId, spoilerOptIn]);
 
   useEffect(() => {
     if (initialDetails) {
       setDetails(initialDetails);
       return;
     }
+    setDetails(null);
     if (!expanded || (!animeUid && !animeTitle)) return;
     let active = true;
     const controller = new AbortController();
@@ -64,15 +70,108 @@ export default function ExploreThisAnime({
     };
   }, [expanded, animeUid, animeTitle, initialDetails]);
 
-  const openings = details?.externalResources?.musicInfo?.openings || [];
-  const endings = details?.externalResources?.musicInfo?.endings || [];
-  const musicProvenance = details?.externalResources?.musicInfo?.provenance;
-  const hasMusic = openings.length > 0 || endings.length > 0;
-  const visibleOps = showLaterThemes ? openings.slice(0, 5) : openings.slice(0, 1);
-  const visibleEds = showLaterThemes ? endings.slice(0, 5) : endings.slice(0, 1);
-  const hasHiddenLaterThemes = !showLaterThemes && (openings.length > 1 || endings.length > 1);
+  const effectiveMalId = malId || details?.malId || initialDetails?.malId || null;
+  const effectiveUid = animeUid || details?.uid || initialDetails?.uid || '';
+  const effectiveTitle = details?.title || initialDetails?.title || animeTitle || '';
+  const themeCacheKey = effectiveMalId ? `mal:${effectiveMalId}` : (effectiveUid || `title:${effectiveTitle.toLowerCase()}`);
 
-  const normCurrent = normalizeAnswerText(details?.title || animeTitle);
+  const loadThemes = useCallback(async ({ forceRefresh = false } = {}) => {
+    if (!expanded || (!effectiveMalId && !effectiveUid && !effectiveTitle)) return;
+
+    // Use initialDetails cached music only if it actually has ok/empty status (never trust unfetched/empty failures)
+    const preloadedMusic = initialDetails?.externalResources?.musicInfo;
+    if (!forceRefresh && preloadedMusic && (preloadedMusic.status === 'ok' || preloadedMusic.status === 'empty')) {
+      setThemeState({ status: preloadedMusic.status, data: preloadedMusic });
+      return;
+    }
+
+    if (!forceRefresh && clientThemeCache.has(themeCacheKey)) {
+      const cached = clientThemeCache.get(themeCacheKey);
+      setThemeState({ status: cached.status, data: { ...cached, cached: true } });
+      return;
+    }
+
+    if (themeAbortRef.current) {
+      themeAbortRef.current.abort();
+    }
+    const controller = new AbortController();
+    themeAbortRef.current = controller;
+    const reqId = ++themeReqSeqRef.current;
+
+    setThemeState(prev => ({ status: 'loading', data: prev.data }));
+
+    const params = new URLSearchParams();
+    if (effectiveMalId) params.set('malId', String(effectiveMalId));
+    if (effectiveUid) params.set('uid', effectiveUid);
+    if (effectiveTitle) params.set('title', effectiveTitle);
+    if (forceRefresh) params.set('refresh', '1');
+
+    try {
+      const res = await fetch(`/api/anime/themes?${params.toString()}`, { signal: controller.signal });
+      const json = await res.json();
+      if (reqId !== themeReqSeqRef.current) return;
+
+      const data = json?.data;
+      if (!res.ok || !json?.success || !data) {
+        setThemeState(prev => ({
+          status: 'provider_error',
+          data: prev.data,
+          error: json?.error || 'Failed to load theme metadata.'
+        }));
+        return;
+      }
+
+      if (data.status === 'ok' || data.status === 'empty') {
+        clientThemeCache.set(themeCacheKey, data);
+      }
+      setThemeState({ status: data.status, data, error: data.error || null });
+    } catch (err) {
+      if (err?.name === 'AbortError' || reqId !== themeReqSeqRef.current) return;
+      setThemeState(prev => ({
+        status: 'provider_error',
+        data: prev.data,
+        error: 'Network error while fetching theme metadata.'
+      }));
+    }
+  }, [expanded, effectiveMalId, effectiveUid, effectiveTitle, themeCacheKey, initialDetails]);
+
+  useEffect(() => {
+    if (!expanded) return;
+    loadThemes({ forceRefresh: false });
+    return () => {
+      if (themeAbortRef.current) {
+        themeAbortRef.current.abort();
+      }
+    };
+  }, [expanded, loadThemes]);
+
+  const handleRetryThemes = () => {
+    if (themeRetryCount >= MAX_THEME_RETRIES) return;
+    setThemeRetryCount(c => c + 1);
+    loadThemes({ forceRefresh: true });
+  };
+
+  const musicData = themeState.data || details?.externalResources?.musicInfo || null;
+  const rawOpenings = musicData?.openings || [];
+  const rawEndings = musicData?.endings || [];
+  const parsedOpenings = (musicData?.parsedOpenings && musicData.parsedOpenings.length === rawOpenings.length)
+    ? musicData.parsedOpenings
+    : rawOpenings.map(parseThemeEntry);
+  const parsedEndings = (musicData?.parsedEndings && musicData.parsedEndings.length === rawEndings.length)
+    ? musicData.parsedEndings
+    : rawEndings.map(parseThemeEntry);
+
+  const musicStatus = themeState.status !== 'idle'
+    ? themeState.status
+    : (musicData?.status || 'idle');
+  const musicProvenance = musicData?.provenance || musicData?.source;
+  const resolvedMalId = musicData?.malId || effectiveMalId;
+  const hasMusic = parsedOpenings.length > 0 || parsedEndings.length > 0;
+  const visibleOps = showLaterThemes ? parsedOpenings.slice(0, 8) : parsedOpenings.slice(0, 1);
+  const visibleEds = showLaterThemes ? parsedEndings.slice(0, 8) : parsedEndings.slice(0, 1);
+  const hasHiddenLaterThemes = !showLaterThemes && (parsedOpenings.length > 1 || parsedEndings.length > 1);
+
+  const normCurrent = normalizeAnswerText(effectiveTitle);
   const recommendations = (details?.recommendations || [])
     .filter(r => normalizeAnswerText(r.title) !== normCurrent)
     .slice(0, 5);
@@ -100,78 +199,191 @@ export default function ExploreThisAnime({
 
       {expanded && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem', marginTop: defaultExpanded ? 0 : '0.75rem' }}>
+          {/* Music from the Anime (independent of recommendations/cast loading) */}
+          <section className="surface-subcard" aria-label="Music from the Anime" data-testid="explore-music-section">
+            <div className="section-header" style={{ marginBottom: '0.45rem' }}>
+              <h4 style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '0.35rem', margin: 0 }}>
+                <Music size={14} color="var(--accent-cyan)" />
+                Music from the Anime
+              </h4>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
+                {musicData?.stale && (
+                  <span style={{ fontSize: '0.68rem', color: 'var(--warning-text)', border: '1px solid var(--warning-border)', padding: '0.1rem 0.4rem', borderRadius: '999px' }}>
+                    Cached snapshot
+                  </span>
+                )}
+                {musicProvenance && (
+                  <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>{musicProvenance}</span>
+                )}
+              </div>
+            </div>
+
+            {musicStatus === 'loading' && !hasMusic && (
+              <p data-testid="music-loading-state" style={{ fontSize: '0.76rem', color: 'var(--text-muted)', margin: 0 }}>
+                Loading OP/ED theme credits...
+              </p>
+            )}
+
+            {hasMusic && (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem', fontSize: '0.76rem' }}>
+                {visibleOps.length > 0 && (
+                  <div data-testid="music-openings-list" style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
+                    <div style={{ fontSize: '0.7rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em', color: 'var(--accent-violet-light)' }}>
+                      Openings ({parsedOpenings.length})
+                    </div>
+                    {visibleOps.map((op, i) => (
+                      <div key={`op-${i}`} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.5rem', flexWrap: 'wrap', color: 'var(--text-secondary)' }}>
+                        <div style={{ minWidth: 0, flex: '1 1 200px' }}>
+                          <strong style={{ color: 'var(--accent-violet-light)' }}>OP {op.sequence || i + 1}:</strong>{' '}
+                          {op.parsed && op.title ? (
+                            <>
+                              <span style={{ color: 'var(--text-primary)', fontWeight: 600 }}>{op.title}</span>
+                              {op.artist && <span> — {op.artist}</span>}
+                              {op.episodes && <span style={{ color: 'var(--text-muted)' }}> ({op.episodes})</span>}
+                            </>
+                          ) : (
+                            <span>{op.raw}</span>
+                          )}
+                        </div>
+                        <a
+                          href={`https://www.youtube.com/results?search_query=${encodeURIComponent(buildSongSearchQuery(effectiveTitle, op))}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          style={{ fontSize: '0.71rem', color: 'var(--accent-cyan)', display: 'inline-flex', alignItems: 'center', gap: '0.2rem', flexShrink: 0 }}
+                        >
+                          Search YouTube <ExternalLink size={11} />
+                        </a>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {visibleEds.length > 0 && (
+                  <div data-testid="music-endings-list" style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
+                    <div style={{ fontSize: '0.7rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em', color: 'var(--accent-cyan)' }}>
+                      Endings ({parsedEndings.length})
+                    </div>
+                    {visibleEds.map((ed, i) => (
+                      <div key={`ed-${i}`} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.5rem', flexWrap: 'wrap', color: 'var(--text-secondary)' }}>
+                        <div style={{ minWidth: 0, flex: '1 1 200px' }}>
+                          <strong style={{ color: 'var(--accent-cyan)' }}>ED {ed.sequence || i + 1}:</strong>{' '}
+                          {ed.parsed && ed.title ? (
+                            <>
+                              <span style={{ color: 'var(--text-primary)', fontWeight: 600 }}>{ed.title}</span>
+                              {ed.artist && <span> — {ed.artist}</span>}
+                              {ed.episodes && <span style={{ color: 'var(--text-muted)' }}> ({ed.episodes})</span>}
+                            </>
+                          ) : (
+                            <span>{ed.raw}</span>
+                          )}
+                        </div>
+                        <a
+                          href={`https://www.youtube.com/results?search_query=${encodeURIComponent(buildSongSearchQuery(effectiveTitle, ed))}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          style={{ fontSize: '0.71rem', color: 'var(--accent-cyan)', display: 'inline-flex', alignItems: 'center', gap: '0.2rem', flexShrink: 0 }}
+                        >
+                          Search YouTube <ExternalLink size={11} />
+                        </a>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {hasHiddenLaterThemes && (
+                  <button
+                    type="button"
+                    data-testid="show-later-themes-btn"
+                    onClick={() => setShowLaterThemes(true)}
+                    className="btn btn-ghost"
+                    style={{ alignSelf: 'flex-start', fontSize: '0.72rem', padding: '0.2rem 0.45rem' }}
+                  >
+                    Show later OP/ED themes (may include later-season titles)
+                  </button>
+                )}
+
+                <p style={{ fontSize: '0.7rem', color: 'var(--text-muted)', margin: '0.1rem 0 0' }}>
+                  Theme credits only (not a complete soundtrack album catalog; audio playback/redistribution is not provided). Theme sequence numbers alone do not establish season-level spoiler safety.
+                </p>
+
+                <div style={{ display: 'flex', gap: '0.65rem', flexWrap: 'wrap', marginTop: '0.1rem', alignItems: 'center' }}>
+                  {resolvedMalId && (
+                    <a
+                      href={`https://myanimelist.net/anime/${resolvedMalId}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      style={{ fontSize: '0.73rem', color: 'var(--accent-cyan)', display: 'inline-flex', alignItems: 'center', gap: '0.2rem' }}
+                    >
+                      Direct MyAnimeList Entry <ExternalLink size={11} />
+                    </a>
+                  )}
+                  <a
+                    href={`https://www.youtube.com/results?search_query=${encodeURIComponent(buildSongSearchQuery(effectiveTitle, visibleOps[0] || visibleEds[0]))}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    style={{ fontSize: '0.73rem', color: 'var(--text-secondary)', display: 'inline-flex', alignItems: 'center', gap: '0.2rem' }}
+                  >
+                    Search YouTube (generic search link) <ExternalLink size={11} />
+                  </a>
+                  {musicData?.stale && themeRetryCount < MAX_THEME_RETRIES && (
+                    <button
+                      type="button"
+                      data-testid="music-retry-btn"
+                      onClick={handleRetryThemes}
+                      className="btn btn-ghost"
+                      style={{ fontSize: '0.71rem', padding: '0.18rem 0.45rem' }}
+                    >
+                      <RefreshCw size={11} /> Refresh
+                    </button>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {!hasMusic && musicStatus !== 'loading' && musicStatus !== 'idle' && (
+              <div data-testid={`music-state-${musicStatus}`} style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem', fontSize: '0.76rem' }}>
+                <p style={{ color: (musicStatus === 'rate_limited' || musicStatus === 'timeout' || musicStatus === 'provider_error') ? 'var(--warning-text)' : 'var(--text-muted)', margin: 0 }}>
+                  {musicStatus === 'empty' && 'No opening or ending theme credits are listed for this entry on MyAnimeList / Jikan.'}
+                  {musicStatus === 'missing_id' && 'No verified MyAnimeList ID is mapped for this entry, so theme credits cannot be looked up.'}
+                  {musicStatus === 'rate_limited' && 'Theme provider is temporarily rate-limiting requests. Please wait a moment and retry.'}
+                  {musicStatus === 'timeout' && 'Theme metadata lookup timed out before the provider responded.'}
+                  {musicStatus === 'provider_error' && (themeState.error || 'Theme metadata provider returned an error.')}
+                </p>
+                <div style={{ display: 'flex', gap: '0.6rem', flexWrap: 'wrap', alignItems: 'center' }}>
+                  {(musicStatus === 'rate_limited' || musicStatus === 'timeout' || musicStatus === 'provider_error') && themeRetryCount < MAX_THEME_RETRIES && (
+                    <button
+                      type="button"
+                      data-testid="music-retry-btn"
+                      onClick={handleRetryThemes}
+                      className="btn btn-secondary"
+                      style={{ fontSize: '0.72rem', padding: '0.25rem 0.55rem' }}
+                    >
+                      <RefreshCw size={12} /> Retry Theme Lookup
+                    </button>
+                  )}
+                  {resolvedMalId && (
+                    <a
+                      href={`https://myanimelist.net/anime/${resolvedMalId}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      style={{ fontSize: '0.73rem', color: 'var(--accent-cyan)', display: 'inline-flex', alignItems: 'center', gap: '0.2rem' }}
+                    >
+                      Direct MyAnimeList Entry <ExternalLink size={11} />
+                    </a>
+                  )}
+                </div>
+              </div>
+            )}
+          </section>
+
           {loading && !details && (
             <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
-              Loading music credits, recommendations, and cast...
+              Loading recommendations and cast...
             </div>
           )}
 
           {details && (
             <>
-              {/* Music from the Anime */}
-              <section className="surface-subcard" aria-label="Music from the Anime">
-                <div className="section-header" style={{ marginBottom: '0.45rem' }}>
-                  <h4 style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '0.35rem', margin: 0 }}>
-                    <Music size={14} color="var(--accent-cyan)" />
-                    Music from the Anime
-                  </h4>
-                  {musicProvenance && (
-                    <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>{musicProvenance}</span>
-                  )}
-                </div>
-
-                {hasMusic ? (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem', fontSize: '0.76rem' }}>
-                    {visibleOps.map((op, i) => (
-                      <div key={`op-${i}`} style={{ color: 'var(--text-secondary)' }}>
-                        <strong style={{ color: 'var(--accent-violet-light)' }}>OP {i + 1}:</strong> {op}
-                      </div>
-                    ))}
-                    {visibleEds.map((ed, i) => (
-                      <div key={`ed-${i}`} style={{ color: 'var(--text-secondary)' }}>
-                        <strong style={{ color: 'var(--accent-cyan)' }}>ED {i + 1}:</strong> {ed}
-                      </div>
-                    ))}
-                    {hasHiddenLaterThemes && (
-                      <button
-                        type="button"
-                        onClick={() => setShowLaterThemes(true)}
-                        className="btn btn-ghost"
-                        style={{ alignSelf: 'flex-start', fontSize: '0.72rem', padding: '0.2rem 0.45rem' }}
-                      >
-                        Show later OP/ED themes (may include later-season titles)
-                      </button>
-                    )}
-                    <p style={{ fontSize: '0.7rem', color: 'var(--text-muted)', marginTop: '0.2rem' }}>
-                      Theme credits only (not a complete soundtrack album catalog; audio playback/redistribution is not provided).
-                    </p>
-                    {details.malId && (
-                      <div style={{ display: 'flex', gap: '0.6rem', flexWrap: 'wrap', marginTop: '0.15rem' }}>
-                        <a
-                          href={`https://myanimelist.net/anime/${details.malId}`}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          style={{ fontSize: '0.73rem', color: 'var(--accent-cyan)', display: 'inline-flex', alignItems: 'center', gap: '0.2rem' }}
-                        >
-                          Direct MyAnimeList Entry <ExternalLink size={11} />
-                        </a>
-                        <a
-                          href={`https://www.youtube.com/results?search_query=${encodeURIComponent(buildSongSearchQuery(details.title, visibleOps[0] || visibleEds[0]))}`}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          style={{ fontSize: '0.73rem', color: 'var(--text-secondary)', display: 'inline-flex', alignItems: 'center', gap: '0.2rem' }}
-                        >
-                          Search YouTube (generic search link) <ExternalLink size={11} />
-                        </a>
-                      </div>
-                    )}
-                  </div>
-                ) : (
-                  <p style={{ fontSize: '0.76rem', color: 'var(--text-muted)', margin: 0 }}>
-                    Opening/ending theme metadata is unavailable for this entry in the current catalog response.
-                  </p>
-                )}
-              </section>
 
               {/* Explained Recommendations */}
               {recommendations.length > 0 && (
@@ -245,11 +457,20 @@ export default function ExploreThisAnime({
                         onError={handleImageFallback}
                         style={{ width: '64px', height: '86px', objectFit: 'cover', borderRadius: '4px', flexShrink: 0 }}
                       />
-                      <div style={{ flex: '1 1 180px' }}>
-                        <div className="archive-index" style={{ fontSize: '0.65rem' }}>{activeChar.role || 'CHARACTER'} • {details.title}</div>
+                      <div style={{ flex: '1 1 200px' }}>
+                        <div className="archive-index" style={{ fontSize: '0.65rem' }}>
+                          {activeChar.role || 'CHARACTER'} • {details.title}
+                          {activeChar.voiceActor ? ` • VA: ${activeChar.voiceActor}` : ''}
+                        </div>
                         <div style={{ fontSize: '0.96rem', fontWeight: 700, color: 'var(--text-primary)' }}>{activeChar.name}</div>
+                        {(activeChar.bio || activeChar.description) && (
+                          <p style={{ fontSize: '0.76rem', color: 'var(--text-secondary)', lineHeight: 1.4, margin: '0.25rem 0 0' }}>
+                            {(activeChar.bio || activeChar.description).slice(0, 220)}
+                            {(activeChar.bio || activeChar.description).length > 220 ? '...' : ''}
+                          </p>
+                        )}
                         {activeChar.sourceUrl && (
-                          <a href={activeChar.sourceUrl} target="_blank" rel="noopener noreferrer" style={{ fontSize: '0.72rem', color: 'var(--accent-cyan)', display: 'inline-flex', alignItems: 'center', gap: '0.2rem', marginTop: '0.2rem' }}>
+                          <a href={activeChar.sourceUrl} target="_blank" rel="noopener noreferrer" style={{ fontSize: '0.72rem', color: 'var(--accent-cyan)', display: 'inline-flex', alignItems: 'center', gap: '0.2rem', marginTop: '0.25rem' }}>
                             Verified Character Record <ExternalLink size={10} />
                           </a>
                         )}
@@ -262,6 +483,7 @@ export default function ExploreThisAnime({
                       <button
                         type="button"
                         key={ch.id || idx}
+                        aria-pressed={idx === selectedCharIdx}
                         onClick={() => setSelectedCharIdx(idx)}
                         style={{
                           background: idx === selectedCharIdx ? 'rgba(255, 90, 31, 0.14)' : 'var(--bg-card)',

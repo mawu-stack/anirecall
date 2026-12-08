@@ -101,8 +101,9 @@ export default function DiscoverHub({
       {/* Featured Archive Spotlight (Driven by selection, never auto-cycled) */}
       {spotlightAnime && (
         <section
+          key={spotlightAnime.uid || spotlightAnime.id}
           data-testid="discover-spotlight"
-          className="archive-panel halftone-band"
+          className="archive-panel halftone-band spotlight-crossfade"
           style={{
             marginBottom: '1.25rem',
             display: 'grid',
@@ -276,8 +277,9 @@ export default function DiscoverHub({
             >
               <button
                 type="button"
+                aria-pressed={isSpotlight}
                 onClick={() => setSpotlightAnime(item)}
-                style={{ border: 'none', padding: 0, background: 'transparent', cursor: 'pointer' }}
+                className="discover-cover-btn"
                 aria-label={`Select ${item.title} for spotlight`}
               >
                 <div className="poster-frame">

@@ -63,8 +63,9 @@ export default function DetailDrawer({
     };
   }, [anime]);
 
-  // Close on Escape key press & prevent body scrolling when open
+  // Close on Escape key press, prevent body scrolling, and return focus to opener
   useEffect(() => {
+    const previouslyFocused = document.activeElement;
     const handleKeyDown = (e) => {
       if (e.key === 'Escape') {
         onClose();
@@ -74,7 +75,6 @@ export default function DetailDrawer({
     document.addEventListener('keydown', handleKeyDown);
     document.body.style.overflow = 'hidden';
 
-    // Focus close button inside drawer for accessibility
     if (drawerRef.current) {
       drawerRef.current.focus();
     }
@@ -82,6 +82,9 @@ export default function DetailDrawer({
     return () => {
       document.removeEventListener('keydown', handleKeyDown);
       document.body.style.overflow = '';
+      if (previouslyFocused && typeof previouslyFocused.focus === 'function') {
+        previouslyFocused.focus();
+      }
     };
   }, [onClose]);
 

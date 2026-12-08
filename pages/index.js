@@ -141,10 +141,17 @@ export default function Home() {
     }
   };
 
+  const restoreCollectionItem = (bucket, item) => {
+    if (!bucket || !item) return;
+    updateCollection(prev => {
+      const existing = Array.isArray(prev[bucket]) ? prev[bucket] : [];
+      if (existing.some(e => e.id === item.id)) return prev;
+      return { ...prev, [bucket]: [item, ...existing] };
+    });
+  };
+
   const clearCollectionBucket = (bucketName = 'foundAnime') => {
-    if (confirm('Are you sure you want to clear this section from this browser?')) {
-      updateCollection(prev => ({ ...prev, [bucketName]: [] }));
-    }
+    updateCollection(prev => ({ ...prev, [bucketName]: [] }));
   };
 
   const handlePlayFromAnime = (animeOrList) => {
@@ -163,9 +170,19 @@ export default function Home() {
   const handleLooksFamiliar = (cand) => {
     if (!cand) return;
     const visualHints = [];
+    const simText = `Visual affinity with "${cand.title}"`;
+    visualHints.push({
+      id: `familiar-visual-${Date.now()}`,
+      category: 'visual_similarity',
+      text: simText,
+      confidence: 'maybe',
+      refTitle: cand.title,
+      refGenres: Array.isArray(cand.genres) ? cand.genres.slice(0, 2) : [],
+      refStudio: cand.studio || null
+    });
     if (Array.isArray(cand.genres) && cand.genres[0]) {
       visualHints.push({
-        id: `familiar-genre-${Date.now()}`,
+        id: `familiar-genre-${Date.now() + 1}`,
         category: 'genre',
         text: cand.genres[0],
         confidence: 'maybe'
@@ -173,15 +190,17 @@ export default function Home() {
     }
     if (cand.year) {
       visualHints.push({
-        id: `familiar-era-${Date.now() + 1}`,
+        id: `familiar-era-${Date.now() + 2}`,
         category: 'approx_year',
         text: `Around ${cand.year}`,
         confidence: 'maybe'
       });
     }
-    if (visualHints.length === 0) return;
-    const existingTexts = new Set(clues.map(c => c.text.toLowerCase()));
-    const merged = [...clues, ...visualHints.filter(h => !existingTexts.has(h.text.toLowerCase()))];
+    const baseClues = clues.filter(c => c.category !== 'visual_similarity');
+    const existingTexts = new Set(baseClues.map(c => c.text.toLowerCase()));
+    const freshHints = visualHints.filter(h => !existingTexts.has(h.text.toLowerCase()));
+    if (freshHints.length === 0) return;
+    const merged = [...baseClues, ...freshHints];
     setClues(merged);
     executeSearch({ customClues: merged, isRefinement: true });
   };
@@ -665,7 +684,9 @@ export default function Home() {
 
               {/* Exclusions counter */}
               {excludedIds.length > 0 && (
-                <div style={{
+                <div
+                  data-testid="excluded-counter"
+                  style={{
                   background: 'var(--bg-card)',
                   border: '1px solid var(--border-subtle)',
                   borderRadius: 'var(--radius-md)',
@@ -821,6 +842,7 @@ export default function Home() {
             handleReopenSearch(item);
           }}
           onDeleteItem={deleteCollectionItem}
+          onRestoreItem={restoreCollectionItem}
           onClearAll={clearCollectionBucket}
           onPlayAnimePool={handlePlayFromAnime}
           onPracticeMissed={handlePracticeMissedFromCollection}
