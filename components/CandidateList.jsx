@@ -21,6 +21,8 @@ export default function CandidateList({
   searchSessionId = 0,
   onConfirmCandidate,
   onExcludeCandidate,
+  onLooksFamiliar,
+  onUnsureCandidate,
   onRefineCandidate,
   onCompareCandidates,
   onPlayFromAnime,
@@ -564,6 +566,30 @@ export default function CandidateList({
                       <X size={14} />
                       Not this one
                     </button>
+
+                    {onLooksFamiliar && (
+                      <button
+                        type="button"
+                        onClick={() => onLooksFamiliar(cand)}
+                        className="btn btn-secondary"
+                        style={{ fontSize: '0.8rem', padding: '0.35rem 0.7rem', borderColor: 'rgba(255, 90, 31, 0.4)' }}
+                        title="Artwork looks familiar — refine with this series' visual/genre traits (does not prove scene match)"
+                      >
+                        Looks Familiar
+                      </button>
+                    )}
+
+                    {onUnsureCandidate && (
+                      <button
+                        type="button"
+                        onClick={() => onUnsureCandidate(cand)}
+                        className="btn btn-ghost"
+                        style={{ fontSize: '0.8rem', padding: '0.35rem 0.65rem' }}
+                        title="Mark unsure without excluding"
+                      >
+                        Unsure
+                      </button>
+                    )}
 
                     <button
                       type="button"

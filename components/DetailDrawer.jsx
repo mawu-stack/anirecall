@@ -256,7 +256,7 @@ export default function DetailDrawer({
             )}
             {anime.format && (
               <span style={{ background: 'var(--bg-input)', padding: '0.2rem 0.55rem', borderRadius: '4px', color: 'var(--text-secondary)' }}>
-                {anime.format} {anime.episodes ? `&bull; ${anime.episodes} episodes` : ''}
+                {anime.format} {anime.episodes ? `• ${anime.episodes} episodes` : ''}
               </span>
             )}
             {anime.studio && (

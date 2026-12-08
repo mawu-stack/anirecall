@@ -9,7 +9,9 @@ export default function Header({
   onSelectMode,
   isDemoMode,
   providerStatus = 'idle',
-  geminiDiagnostics = null
+  geminiDiagnostics = null,
+  reducedMotion = false,
+  onToggleReducedMotion
 }) {
   const [showDiagModal, setShowDiagModal] = useState(false);
 
@@ -110,85 +112,156 @@ export default function Header({
     );
   };
 
+  const getShortStatusLabel = () => {
+    if (providerStatus === 'idle') return 'Standby';
+    if (providerStatus === 'request_failed') return 'Request Failed';
+    if (providerStatus === 'ai_success') return `Live AI (${geminiDiagnostics?.activeModel || 'gemini-2.5-flash'})`;
+    if (providerStatus === 'exact_title_lookup') return 'Direct Catalog';
+    if (providerStatus === 'refinement_curated') return 'Clue Filter';
+    if (providerStatus === 'extraction_failed') return 'Catalog Fallback';
+    if (providerStatus === 'rate_limited') return 'Rate Limited';
+    return 'Catalog Grounded';
+  };
+
+  const statusTone = providerStatus === 'ai_success'
+    ? 'var(--success-text)'
+    : providerStatus === 'request_failed' || providerStatus === 'extraction_failed'
+      ? 'var(--danger-text)'
+      : providerStatus === 'rate_limited'
+        ? 'var(--warning-text)'
+        : 'var(--accent-cyan)';
+
   return (
-    <header style={{ textAlign: 'center', paddingTop: '0.25rem', marginBottom: '1.25rem' }}>
-      <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.25rem' }}>
-        <div style={{
-          width: '28px',
-          height: '28px',
-          borderRadius: '8px',
-          background: 'linear-gradient(135deg, #8B5CF6, #06B6D4)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          color: '#FFFFFF'
-        }}>
-          <Sparkles size={16} />
+    <header>
+      <div className="top-bar">
+        {/* Compact Archive Branding */}
+        <button
+          type="button"
+          onClick={() => onSelectSection ? onSelectSection('recall') : onSelectMode?.('story')}
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '0.55rem',
+            background: 'transparent',
+            border: 'none',
+            padding: 0,
+            cursor: 'pointer',
+            textAlign: 'left'
+          }}
+        >
+          <svg width="26" height="26" viewBox="0 0 28 28" fill="none" aria-hidden="true">
+            <rect x="2" y="2" width="24" height="24" rx="5" fill="#171A24" stroke="#FF5A1F" strokeWidth="1.5" />
+            <circle cx="14" cy="14" r="5" stroke="#F5F1EA" strokeWidth="1.5" />
+            <path d="M14 4V8M14 20V24M4 14H8M20 14H24" stroke="#FF5A1F" strokeWidth="1.5" strokeLinecap="round" />
+          </svg>
+          <div>
+            <div style={{ fontSize: '0.94rem', fontWeight: 700, letterSpacing: '0.07em', textTransform: 'uppercase', color: 'var(--text-primary)', lineHeight: 1.1 }}>
+              AniRecall
+            </div>
+            <div className="archive-index" style={{ fontSize: '0.6rem', color: 'var(--text-muted)' }}>
+              Memory Archive
+            </div>
+          </div>
+        </button>
+
+        {/* Primary Four-Section Navigation */}
+        <nav className="nav-tabs" aria-label="Primary Navigation">
+          <button
+            type="button"
+            data-testid="nav-recall"
+            className={`nav-tab ${activeSection === 'recall' ? 'active' : ''}`}
+            onClick={() => onSelectSection ? onSelectSection('recall') : onSelectMode?.('story')}
+            aria-label="Recall"
+          >
+            <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.7rem', opacity: 0.75 }}>01</span>
+            Recall
+          </button>
+
+          <button
+            type="button"
+            data-testid="nav-discover"
+            className={`nav-tab ${activeSection === 'discover' ? 'active' : ''}`}
+            onClick={() => onSelectSection ? onSelectSection('discover') : onSelectMode?.('discover')}
+            aria-label="Discover"
+          >
+            <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.7rem', opacity: 0.75 }}>02</span>
+            Discover
+          </button>
+
+          <button
+            type="button"
+            data-testid="nav-challenges"
+            className={`nav-tab ${activeSection === 'challenges' ? 'active' : ''}`}
+            onClick={() => onSelectSection ? onSelectSection('challenges') : onSelectMode?.('mystery')}
+            aria-label="Challenges"
+          >
+            <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.7rem', opacity: 0.75 }}>03</span>
+            Challenges
+          </button>
+
+          <button
+            type="button"
+            data-testid="nav-collection"
+            className={`nav-tab ${activeSection === 'collection' ? 'active' : ''}`}
+            onClick={() => onSelectSection ? onSelectSection('collection') : onSelectMode?.('history')}
+            aria-label="My Collection"
+          >
+            <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.7rem', opacity: 0.75 }}>04</span>
+            My Collection
+          </button>
+        </nav>
+
+        {/* Unobtrusive Expandable Status & Motion Control */}
+        <div className="pill-row">
+          <button
+            type="button"
+            data-testid="provider-status-badge"
+            aria-expanded={showDiagModal}
+            onClick={() => setShowDiagModal(prev => !prev)}
+            className="pill-btn"
+            style={{ fontSize: '0.72rem', padding: '0.24rem 0.65rem', minHeight: '28px', gap: '0.4rem' }}
+            title="Inspect search & catalog grounding status"
+          >
+            <span style={{ width: '7px', height: '7px', borderRadius: '999px', background: statusTone, display: 'inline-block' }} />
+            <span>{getShortStatusLabel()}</span>
+            {showDiagModal ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
+          </button>
+
+          {onToggleReducedMotion && (
+            <button
+              type="button"
+              onClick={onToggleReducedMotion}
+              className="pill-btn"
+              style={{ fontSize: '0.72rem', padding: '0.24rem 0.6rem', minHeight: '28px' }}
+              title="Toggle interface motion"
+            >
+              Motion: {reducedMotion ? 'Reduced' : 'Full'}
+            </button>
+          )}
         </div>
-        <span style={{
-          fontSize: '1rem',
-          fontWeight: 800,
-          letterSpacing: '0.04em',
-          textTransform: 'uppercase',
-          color: 'var(--accent-violet-light)'
-        }}>
-          AniRecall
-        </span>
       </div>
 
-      {/* Compact Headline so useful controls stay above the fold */}
-      <h1
-        className="hero-title"
-        style={{
-          fontSize: '1.75rem',
-          fontWeight: 800,
-          letterSpacing: '-0.025em',
-          color: 'var(--text-primary)',
-          margin: '0.1rem 0 0.25rem',
-          lineHeight: 1.2
-        }}
-      >
-        What anime are you trying to remember?
-      </h1>
-
-      <p style={{
-        fontSize: '0.94rem',
-        color: 'var(--text-secondary)',
-        marginBottom: '0.65rem',
-        fontWeight: 400
-      }}>
-        “You remember the scene. We’ll find the anime.”
-      </p>
-
-      {/* Status Badges & Attribution */}
-      <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap', marginBottom: '0.6rem' }}>
-        {renderStatusBadge()}
-
-        <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)', background: 'var(--bg-input)', padding: '0.2rem 0.55rem', borderRadius: 'var(--radius-full)', border: '1px solid var(--border-subtle)' }}>
-          Catalog via AniList &amp; MyAnimeList
-        </span>
-      </div>
-
-      {/* Expandable Diagnostic Pill / Banner */}
+      {/* Expandable Diagnostic Panel */}
       {showDiagModal && (
         <div
           className="fade-in"
           style={{
-            maxWidth: '480px',
-            margin: '0 auto 1.25rem',
+            maxWidth: '460px',
+            marginLeft: 'auto',
+            marginBottom: '1rem',
             background: 'var(--bg-card)',
             border: '1px solid var(--border-subtle)',
             borderRadius: 'var(--radius-md)',
             padding: '0.85rem 1rem',
             textAlign: 'left',
-            fontSize: '0.8rem',
-            boxShadow: '0 4px 16px rgba(0,0,0,0.3)'
+            fontSize: '0.78rem',
+            boxShadow: '0 10px 28px rgba(0,0,0,0.4)'
           }}
         >
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.45rem', borderBottom: '1px solid var(--border-subtle)', paddingBottom: '0.35rem' }}>
             <span style={{ fontWeight: 700, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
               <Cpu size={14} color="var(--accent-cyan)" />
-              Agent Diagnostic Status
+              System & Grounding Status
             </span>
             <button
               type="button"
@@ -200,9 +273,12 @@ export default function Header({
             </button>
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: '130px 1fr', gap: '0.25rem 0.5rem', color: 'var(--text-secondary)' }}>
+            <span style={{ color: 'var(--text-muted)' }}>Mode:</span>
+            <span style={{ color: 'var(--text-primary)', fontWeight: 600 }}>{renderStatusBadge()}</span>
+
             <span style={{ color: 'var(--text-muted)' }}>Provider Key:</span>
             <span style={{ color: geminiDiagnostics?.hasKey ? 'var(--success-text)' : 'var(--warning-text)', fontWeight: 600 }}>
-              {geminiDiagnostics?.hasKey ? 'Configured (Server-Side)' : 'Not configured'}
+              {geminiDiagnostics?.hasKey ? 'Configured (Server-Side)' : 'Not configured (Offline / Catalog)'}
             </span>
 
             <span style={{ color: 'var(--text-muted)' }}>Active Model:</span>
@@ -210,67 +286,36 @@ export default function Header({
               {geminiDiagnostics?.activeModel || 'gemini-2.5-flash'}
             </span>
 
-            {geminiDiagnostics?.configuredModel && (
-              <>
-                <span style={{ color: 'var(--text-muted)' }}>Configured Model:</span>
-                <span>{geminiDiagnostics.configuredModel}</span>
-              </>
-            )}
-
             <span style={{ color: 'var(--text-muted)' }}>Diagnostic Code:</span>
             <span>{geminiDiagnostics?.errorCode || 'NONE'}</span>
-
-            <span style={{ color: 'var(--text-muted)' }}>Provider Status:</span>
-            <span style={{ fontFamily: 'monospace', fontSize: '0.76rem' }}>{providerStatus}</span>
           </div>
         </div>
       )}
 
-      {/* Primary Four-Section Navigation */}
-      <nav className="nav-tabs" aria-label="Primary Navigation">
-        <button
-          type="button"
-          data-testid="nav-recall"
-          className={`nav-tab ${activeSection === 'recall' ? 'active' : ''}`}
-          onClick={() => onSelectSection ? onSelectSection('recall') : onSelectMode?.('story')}
-          aria-label="Recall"
-        >
-          <Search size={15} />
-          Recall
-        </button>
-
-        <button
-          type="button"
-          data-testid="nav-discover"
-          className={`nav-tab ${activeSection === 'discover' ? 'active' : ''}`}
-          onClick={() => onSelectSection ? onSelectSection('discover') : onSelectMode?.('discover')}
-          aria-label="Discover"
-        >
-          <Compass size={15} />
-          Discover
-        </button>
-
-        <button
-          type="button"
-          data-testid="nav-challenges"
-          className={`nav-tab ${activeSection === 'challenges' ? 'active' : ''}`}
-          onClick={() => onSelectSection ? onSelectSection('challenges') : onSelectMode?.('mystery')}
-          aria-label="Challenges"
-        >
-          <HelpCircle size={15} />
-          Challenges
-        </button>
-
-        <button
-          type="button"
-          data-testid="nav-collection"
-          className={`nav-tab ${activeSection === 'collection' ? 'active' : ''}`}
-          onClick={() => onSelectSection ? onSelectSection('collection') : onSelectMode?.('history')}
-          aria-label="My Collection"
-        >
-          <BookmarkCheck size={15} />
-          My Collection
-        </button>
+      {/* Mobile Fixed Bottom Navigation (<= 768px) */}
+      <nav className="mobile-bottom-nav" data-testid="mobile-bottom-nav" aria-label="Mobile Navigation">
+        {[
+          { id: 'recall', label: 'Recall', icon: Search, legacy: 'story' },
+          { id: 'discover', label: 'Discover', icon: Compass, legacy: 'discover' },
+          { id: 'challenges', label: 'Challenges', icon: HelpCircle, legacy: 'mystery' },
+          { id: 'collection', label: 'Collection', icon: BookmarkCheck, legacy: 'history' }
+        ].map((item) => {
+          const Icon = item.icon;
+          const isActive = activeSection === item.id;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              data-testid={`mobile-nav-${item.id}`}
+              aria-current={isActive ? 'page' : undefined}
+              className={`mobile-bottom-nav-btn ${isActive ? 'active' : ''}`}
+              onClick={() => onSelectSection ? onSelectSection(item.id) : onSelectMode?.(item.legacy)}
+            >
+              <Icon size={18} strokeWidth={isActive ? 2.2 : 1.8} />
+              <span>{item.label}</span>
+            </button>
+          );
+        })}
       </nav>
     </header>
   );

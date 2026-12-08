@@ -1,6 +1,9 @@
 // components/DiscoverHub.jsx
-import React, { useState, useEffect, useCallback } from 'react';
-import { Compass, Search, Play, Bookmark, Check, Info, Sparkles } from 'lucide-react';
+// Archive Exploration: Featured Spotlight driven by user selection (no auto-cycling),
+// Horizontal artwork row with Left/Right arrows + keyboard access, and scannable grid toggle.
+
+import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { Compass, Search, Play, Bookmark, Check, Info, Sparkles, ChevronLeft, ChevronRight, LayoutGrid, Rows } from 'lucide-react';
 import { LOCAL_POSTER_FALLBACK, handleImageFallback } from '../lib/image-fallback';
 import DetailDrawer from './DetailDrawer';
 
@@ -31,12 +34,15 @@ export default function DiscoverHub({
   const [searchText, setSearchText] = useState('');
   const [recSourceAnime, setRecSourceAnime] = useState({ uid: 'mal:9253', title: 'Steins;Gate' });
   const [items, setItems] = useState([]);
+  const [spotlightAnime, setSpotlightAnime] = useState(null);
+  const [layoutMode, setLayoutMode] = useState('grid'); // 'grid' | 'row'
   const [meta, setMeta] = useState({ label: 'Popular Anime', metricLabel: '', sourceMode: '', trendingUnavailable: false });
   const [page, setPage] = useState(1);
   const [hasNextPage, setHasNextPage] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
   const [activeDrawerAnime, setActiveDrawerAnime] = useState(null);
+  const rowScrollRef = useRef(null);
 
   const loadCollection = useCallback(async (targetPage = 1, append = false) => {
     setIsLoading(true);
@@ -64,6 +70,9 @@ export default function DiscoverHub({
         const nextNew = (data.items || []).filter(x => !seen.has(x.uid || x.title));
         return [...prev, ...nextNew];
       });
+      if (!append && data.items?.length > 0) {
+        setSpotlightAnime(data.items[0]);
+      }
       setMeta({
         label: data.label || 'Discover Anime',
         metricLabel: data.metricLabel || '',
@@ -83,23 +92,77 @@ export default function DiscoverHub({
     loadCollection(1, false);
   }, [loadCollection]);
 
+  const scrollRowBy = (dx) => {
+    rowScrollRef.current?.scrollBy({ left: dx, behavior: 'smooth' });
+  };
+
   return (
-    <div className="fade-in" style={{ maxWidth: '1120px', margin: '0 auto' }}>
-      <div className="panel" style={{ marginBottom: '1.25rem' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem', marginBottom: '0.9rem' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-            <Compass size={22} color="var(--accent-cyan)" />
-            <h2 style={{ fontSize: '1.3rem', fontWeight: 800, margin: 0 }}>Discover Anime</h2>
+    <div className="fade-in" style={{ maxWidth: '1160px', margin: '0 auto' }}>
+      {/* Featured Archive Spotlight (Driven by selection, never auto-cycled) */}
+      {spotlightAnime && (
+        <section
+          data-testid="discover-spotlight"
+          className="archive-panel halftone-band"
+          style={{
+            marginBottom: '1.25rem',
+            display: 'grid',
+            gridTemplateColumns: 'minmax(130px, 165px) 1fr',
+            gap: '1.25rem',
+            alignItems: 'center',
+            borderColor: 'rgba(255, 90, 31, 0.35)'
+          }}
+        >
+          <div className="poster-frame" style={{ border: '1px solid var(--border-strong)' }}>
+            <img src={spotlightAnime.posterUrl || LOCAL_POSTER_FALLBACK} alt={spotlightAnime.title} onError={handleImageFallback} />
           </div>
-          {meta.metricLabel && (
-            <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', background: 'var(--bg-input)', padding: '0.25rem 0.6rem', borderRadius: 'var(--radius-full)', border: '1px solid var(--border-subtle)' }}>
-              {meta.metricLabel}
-            </span>
-          )}
+          <div>
+            <div className="archive-index" style={{ marginBottom: '0.25rem' }}>
+              Archive Spotlight • {spotlightAnime.format || 'TV'}{spotlightAnime.year ? ` (${spotlightAnime.year})` : ''}{spotlightAnime.averageScore ? ` • ${spotlightAnime.averageScore}% Score` : ''}
+            </div>
+            <h2 className="editorial-title" style={{ fontSize: '1.9rem', color: 'var(--text-primary)', margin: '0 0 0.4rem', lineHeight: 1.15 }}>
+              {spotlightAnime.title}
+            </h2>
+            <p style={{ fontSize: '0.86rem', color: 'var(--text-secondary)', lineHeight: 1.5, marginBottom: '0.85rem', maxWidth: '720px' }}>
+              {(spotlightAnime.synopsis || '').slice(0, 220)}{(spotlightAnime.synopsis || '').length > 220 ? '...' : ''}
+            </p>
+            <div className="pill-row">
+              <button type="button" onClick={() => onPlayAnime?.(spotlightAnime)} className="btn btn-primary" style={{ fontSize: '0.82rem' }}>
+                <Play size={13} /> Play This Anime
+              </button>
+              <button type="button" onClick={() => setActiveDrawerAnime(spotlightAnime)} className="btn btn-secondary" style={{ fontSize: '0.82rem' }}>
+                <Info size={13} /> Open Dossier
+              </button>
+              <button type="button" onClick={() => onSaveToLater?.(spotlightAnime)} className="btn btn-secondary" style={{ fontSize: '0.82rem' }}>
+                <Bookmark size={13} /> Save
+              </button>
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* Controls & Filters */}
+      <div className="archive-panel" style={{ marginBottom: '1.25rem' }}>
+        <div className="section-header" style={{ marginBottom: '0.85rem' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+            <Compass size={20} color="var(--accent-signal-light)" />
+            <h2 style={{ fontSize: '1.2rem', fontWeight: 700, margin: 0 }}>Discover Anime</h2>
+          </div>
+          <div className="pill-row">
+            {meta.metricLabel && (
+              <span style={{ fontSize: '0.73rem', color: 'var(--text-muted)', background: 'var(--bg-input)', padding: '0.22rem 0.6rem', borderRadius: 'var(--radius-full)', border: '1px solid var(--border-subtle)' }}>
+                {meta.metricLabel}
+              </span>
+            )}
+            <button type="button" onClick={() => setLayoutMode('grid')} className={`pill-btn ${layoutMode === 'grid' ? 'active' : ''}`} aria-label="Grid layout">
+              <LayoutGrid size={13} /> Grid
+            </button>
+            <button type="button" onClick={() => setLayoutMode('row')} className={`pill-btn ${layoutMode === 'row' ? 'active' : ''}`} aria-label="Horizontal row layout">
+              <Rows size={13} /> Row
+            </button>
+          </div>
         </div>
 
-        {/* Collection Tabs */}
-        <div style={{ display: 'flex', gap: '0.45rem', flexWrap: 'wrap', marginBottom: '0.9rem' }}>
+        <div className="pill-row" style={{ marginBottom: '0.85rem' }}>
           {COLLECTIONS.map(c => (
             <button
               key={c.id}
@@ -109,21 +172,13 @@ export default function DiscoverHub({
                 setCollection(c.id);
                 if (c.id === 'by_genre' && !genre) setGenre('Sci-Fi');
               }}
-              className="btn btn-secondary"
-              style={{
-                fontSize: '0.78rem',
-                padding: '0.35rem 0.75rem',
-                background: collection === c.id ? 'var(--accent-violet)' : 'var(--bg-input)',
-                color: collection === c.id ? '#fff' : 'var(--text-secondary)',
-                border: '1px solid var(--border-subtle)'
-              }}
+              className={`pill-btn ${collection === c.id ? 'active' : ''}`}
             >
               {c.label}
             </button>
           ))}
         </div>
 
-        {/* Filters */}
         <div style={{ display: 'flex', gap: '0.6rem', flexWrap: 'wrap', alignItems: 'center', marginBottom: '0.75rem' }}>
           <div style={{ position: 'relative', flex: '1 1 220px' }}>
             <Search size={14} style={{ position: 'absolute', left: '0.7rem', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
@@ -133,48 +188,31 @@ export default function DiscoverHub({
               onChange={(e) => setSearchText(e.target.value)}
               placeholder="Filter or search catalog by title..."
               aria-label="Filter discovery catalog"
-              style={{
-                width: '100%',
-                background: 'var(--bg-input)',
-                border: '1px solid var(--border-subtle)',
-                borderRadius: 'var(--radius-md)',
-                padding: '0.45rem 0.75rem 0.45rem 2.1rem',
-                color: 'var(--text-primary)',
-                fontSize: '0.84rem'
-              }}
+              className="input-field"
+              style={{ paddingLeft: '2.1rem' }}
             />
           </div>
 
-          <select
-            value={format}
-            onChange={(e) => setFormat(e.target.value)}
-            aria-label="Filter by format"
-            style={{ background: 'var(--bg-input)', border: '1px solid var(--border-subtle)', borderRadius: 'var(--radius-md)', padding: '0.45rem 0.65rem', color: 'var(--text-primary)', fontSize: '0.82rem' }}
-          >
+          <select value={format} onChange={(e) => setFormat(e.target.value)} aria-label="Filter by format" className="input-field" style={{ width: 'auto' }}>
             <option value="">All Formats</option>
             <option value="TV">TV Series</option>
             <option value="MOVIE">Movie</option>
             <option value="OVA">OVA</option>
           </select>
 
-          <select
-            value={genre}
-            onChange={(e) => setGenre(e.target.value)}
-            aria-label="Filter by genre"
-            style={{ background: 'var(--bg-input)', border: '1px solid var(--border-subtle)', borderRadius: 'var(--radius-md)', padding: '0.45rem 0.65rem', color: 'var(--text-primary)', fontSize: '0.82rem' }}
-          >
+          <select value={genre} onChange={(e) => setGenre(e.target.value)} aria-label="Filter by genre" className="input-field" style={{ width: 'auto' }}>
             <option value="">All Genres</option>
             {GENRES.map(g => <option key={g} value={g}>{g}</option>)}
           </select>
         </div>
 
         {collection === 'recommendations' && (
-          <div style={{ background: 'var(--bg-input)', padding: '0.65rem 0.85rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-subtle)', fontSize: '0.8rem', color: 'var(--text-secondary)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
+          <div className="surface-subcard section-header" style={{ fontSize: '0.8rem' }}>
             <span>
-              <Sparkles size={13} style={{ display: 'inline', marginRight: '4px', color: 'var(--accent-cyan)' }} />
+              <Sparkles size={13} style={{ display: 'inline', marginRight: '4px', color: 'var(--accent-signal-light)' }} />
               Recommendations for <strong>{recSourceAnime.title}</strong> — distinguishes metadata similarity from AniList community ratings.
             </span>
-            <div style={{ display: 'flex', gap: '0.35rem', flexWrap: 'wrap' }}>
+            <div className="pill-row">
               {[
                 { uid: 'mal:9253', title: 'Steins;Gate' },
                 { uid: 'mal:1', title: 'Cowboy Bebop' },
@@ -185,8 +223,7 @@ export default function DiscoverHub({
                   key={preset.uid}
                   type="button"
                   onClick={() => setRecSourceAnime(preset)}
-                  className="btn btn-ghost"
-                  style={{ fontSize: '0.72rem', padding: '0.2rem 0.5rem', border: recSourceAnime.title === preset.title ? '1px solid var(--accent-cyan)' : '1px solid var(--border-subtle)' }}
+                  className={`pill-btn ${recSourceAnime.title === preset.title ? 'accent' : ''}`}
                 >
                   {preset.title}
                 </button>
@@ -202,87 +239,82 @@ export default function DiscoverHub({
         </div>
       )}
 
-      {/* Artwork-First Poster Grid */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(215px, 1fr))', gap: '1.1rem' }}>
+      {layoutMode === 'row' && items.length > 0 && (
+        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.4rem', marginBottom: '0.5rem' }}>
+          <button type="button" onClick={() => scrollRowBy(-420)} className="btn btn-secondary" style={{ padding: '0.35rem 0.65rem' }} aria-label="Scroll archive row left">
+            <ChevronLeft size={16} />
+          </button>
+          <button type="button" onClick={() => scrollRowBy(420)} className="btn btn-secondary" style={{ padding: '0.35rem 0.65rem' }} aria-label="Scroll archive row right">
+            <ChevronRight size={16} />
+          </button>
+        </div>
+      )}
+
+      {/* Artwork Grid or Horizontal Scrollable Row */}
+      <div
+        ref={rowScrollRef}
+        className={layoutMode === 'grid' ? 'poster-grid' : ''}
+        style={layoutMode === 'row' ? { display: 'flex', gap: '1rem', overflowX: 'auto', paddingBottom: '0.75rem', scrollSnapType: 'x mandatory' } : undefined}
+      >
         {items.map((item, idx) => {
           const isKnown = animeIKnowUids.includes(item.uid);
           const isSaved = savedForLaterUids.includes(item.uid);
+          const isSpotlight = spotlightAnime?.uid === item.uid;
           return (
-            <article key={item.uid || idx} className="panel card-interactive" style={{ padding: '0.75rem', display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
+            <article
+              key={item.uid || idx}
+              className="panel card-interactive"
+              style={{
+                padding: '0.7rem',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '0.5rem',
+                minWidth: layoutMode === 'row' ? '210px' : undefined,
+                scrollSnapAlign: layoutMode === 'row' ? 'start' : undefined,
+                borderColor: isSpotlight ? 'var(--accent-signal)' : undefined
+              }}
+            >
               <button
                 type="button"
-                onClick={() => setActiveDrawerAnime(item)}
-                style={{ border: 'none', padding: 0, background: 'transparent', cursor: 'pointer', position: 'relative', borderRadius: 'var(--radius-sm)', overflow: 'hidden' }}
-                aria-label={`Inspect ${item.title}`}
+                onClick={() => setSpotlightAnime(item)}
+                style={{ border: 'none', padding: 0, background: 'transparent', cursor: 'pointer' }}
+                aria-label={`Select ${item.title} for spotlight`}
               >
-                <img
-                  src={item.posterUrl || LOCAL_POSTER_FALLBACK}
-                  alt={item.title}
-                  onError={handleImageFallback}
-                  style={{ width: '100%', height: '275px', objectFit: 'cover', display: 'block', borderRadius: 'var(--radius-sm)' }}
-                />
-                {item.averageScore && (
-                  <span style={{ position: 'absolute', top: '8px', right: '8px', background: 'rgba(11,15,25,0.85)', color: 'var(--accent-cyan)', padding: '0.18rem 0.45rem', borderRadius: '4px', fontSize: '0.72rem', fontWeight: 700 }}>
-                    {item.averageScore}% Score
-                  </span>
-                )}
+                <div className="poster-frame">
+                  <img src={item.posterUrl || LOCAL_POSTER_FALLBACK} alt={item.title} loading="lazy" onError={handleImageFallback} />
+                  {item.averageScore && (
+                    <span style={{ position: 'absolute', top: '8px', right: '8px', background: 'rgba(9,11,17,0.88)', color: 'var(--accent-signal-light)', padding: '0.16rem 0.45rem', borderRadius: '4px', fontSize: '0.7rem', fontWeight: 700, fontFamily: 'var(--font-mono)' }}>
+                      {item.averageScore}%
+                    </span>
+                  )}
+                </div>
               </button>
 
               <div style={{ flex: 1 }}>
-                <h3 style={{ fontSize: '0.94rem', fontWeight: 700, color: 'var(--text-primary)', margin: '0 0 0.2rem', lineHeight: 1.3 }}>
+                <h3 style={{ fontSize: '0.92rem', fontWeight: 700, color: 'var(--text-primary)', margin: '0 0 0.2rem', lineHeight: 1.3 }}>
                   {item.title}
                 </h3>
-                <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)', marginBottom: '0.35rem' }}>
+                <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginBottom: '0.35rem' }}>
                   {item.format || 'TV'}{item.year ? ` • ${item.year}` : ''}{item.studio ? ` • ${item.studio}` : ''}
                 </div>
                 {item.reason && (
-                  <p style={{ fontSize: '0.73rem', color: 'var(--accent-cyan)', lineHeight: 1.35, marginBottom: '0.35rem' }}>
+                  <p style={{ fontSize: '0.72rem', color: 'var(--accent-signal-light)', lineHeight: 1.35, marginBottom: '0.35rem' }}>
                     {item.reason}
                   </p>
                 )}
-                <div style={{ display: 'flex', gap: '0.25rem', flexWrap: 'wrap' }}>
-                  {(item.genres || []).slice(0, 3).map(g => (
-                    <span key={g} style={{ fontSize: '0.67rem', background: 'var(--bg-input)', color: 'var(--text-secondary)', padding: '0.12rem 0.4rem', borderRadius: '4px', border: '1px solid var(--border-subtle)' }}>
-                      {g}
-                    </span>
-                  ))}
-                </div>
               </div>
 
-              <div style={{ display: 'flex', gap: '0.35rem', flexWrap: 'wrap', paddingTop: '0.35rem', borderTop: '1px solid var(--border-subtle)' }}>
-                <button
-                  type="button"
-                  onClick={() => onPlayAnime?.(item)}
-                  className="btn btn-primary"
-                  style={{ fontSize: '0.73rem', padding: '0.3rem 0.55rem', flex: '1 1 auto' }}
-                >
-                  <Play size={12} /> Play
+              <div style={{ display: 'flex', gap: '0.3rem', flexWrap: 'wrap', paddingTop: '0.35rem', borderTop: '1px solid var(--border-subtle)' }}>
+                <button type="button" onClick={() => onPlayAnime?.(item)} className="btn btn-primary" style={{ fontSize: '0.72rem', padding: '0.28rem 0.55rem', flex: '1 1 auto' }}>
+                  <Play size={11} /> Play
                 </button>
-                <button
-                  type="button"
-                  onClick={() => onAddToAnimeIKnow?.(item)}
-                  className="btn btn-secondary"
-                  style={{ fontSize: '0.72rem', padding: '0.3rem 0.5rem' }}
-                  title="Add to Anime I Know pool"
-                >
-                  <Check size={12} /> {isKnown ? 'Known' : 'Know'}
+                <button type="button" onClick={() => onAddToAnimeIKnow?.(item)} className="btn btn-secondary" style={{ fontSize: '0.71rem', padding: '0.28rem 0.48rem' }}>
+                  <Check size={11} /> {isKnown ? 'Known' : 'Know'}
                 </button>
-                <button
-                  type="button"
-                  onClick={() => onSaveToLater?.(item)}
-                  className="btn btn-secondary"
-                  style={{ fontSize: '0.72rem', padding: '0.3rem 0.5rem' }}
-                  title="Save for later"
-                >
-                  <Bookmark size={12} /> {isSaved ? 'Saved' : 'Save'}
+                <button type="button" onClick={() => onSaveToLater?.(item)} className="btn btn-secondary" style={{ fontSize: '0.71rem', padding: '0.28rem 0.48rem' }}>
+                  <Bookmark size={11} /> {isSaved ? 'Saved' : 'Save'}
                 </button>
-                <button
-                  type="button"
-                  onClick={() => setActiveDrawerAnime(item)}
-                  className="btn btn-ghost"
-                  style={{ fontSize: '0.72rem', padding: '0.3rem 0.45rem' }}
-                  aria-label={`Details for ${item.title}`}
-                >
+                <button type="button" onClick={() => setActiveDrawerAnime(item)} className="btn btn-ghost" style={{ fontSize: '0.71rem', padding: '0.28rem 0.42rem' }} aria-label={`Dossier for ${item.title}`}>
                   <Info size={13} />
                 </button>
               </div>
@@ -293,13 +325,7 @@ export default function DiscoverHub({
 
       {hasNextPage && (
         <div style={{ textAlign: 'center', marginTop: '1.25rem' }}>
-          <button
-            type="button"
-            disabled={isLoading}
-            onClick={() => loadCollection(page + 1, true)}
-            className="btn btn-secondary"
-            style={{ padding: '0.55rem 1.4rem', fontSize: '0.85rem' }}
-          >
+          <button type="button" disabled={isLoading} onClick={() => loadCollection(page + 1, true)} className="btn btn-secondary" style={{ padding: '0.55rem 1.4rem', fontSize: '0.85rem' }}>
             {isLoading ? 'Loading...' : 'Load More Anime'}
           </button>
         </div>

@@ -688,7 +688,7 @@ export default function MysteryMode({
               1. Game Type
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(175px, 1fr))', gap: '0.55rem' }}>
-              {MODE_OPTIONS.map(opt => {
+              {MODE_OPTIONS.map((opt, idx) => {
                 const Icon = opt.icon;
                 const active = challengeMode === opt.id;
                 return (
@@ -701,14 +701,17 @@ export default function MysteryMode({
                       setSingleAnimePrompt(null);
                     }}
                     style={{
-                      textAlign: 'left', padding: '0.65rem 0.8rem', borderRadius: 'var(--radius-md)',
-                      border: active ? '1px solid var(--accent-cyan)' : '1px solid var(--border-subtle)',
-                      background: active ? 'rgba(6, 182, 212, 0.1)' : 'var(--bg-input)',
+                      textAlign: 'left', padding: '0.7rem 0.85rem', borderRadius: 'var(--radius-md)',
+                      border: active ? '1px solid var(--accent-signal)' : '1px solid var(--border-subtle)',
+                      background: active ? 'rgba(255, 90, 31, 0.1)' : 'var(--bg-input)',
                       color: 'var(--text-primary)', cursor: 'pointer'
                     }}
                   >
+                    <div className="archive-index" style={{ fontSize: '0.62rem', marginBottom: '0.2rem' }}>
+                      CASE 0{idx + 1}
+                    </div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontWeight: 700, fontSize: '0.84rem' }}>
-                      <Icon size={14} color={active ? 'var(--accent-cyan)' : 'var(--text-muted)'} />
+                      <Icon size={14} color={active ? 'var(--accent-signal-light)' : 'var(--text-muted)'} />
                       {opt.label}
                     </div>
                     <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginTop: '0.2rem' }}>{opt.desc}</div>
@@ -945,15 +948,17 @@ export default function MysteryMode({
   }
 
   // =========================================================
-  // PHASE 2: ACTIVE GAMEPLAY (VISUAL PRIORITY ON ARTWORK & QUESTION)
+  // PHASE 2: ACTIVE GAMEPLAY (SEALED IDENTITY ARENA)
   // =========================================================
   return (
-    <div className="fade-in" style={{ maxWidth: '820px', margin: '0 auto' }}>
-      <div className="panel">
+    <div className="fade-in" data-testid="challenge-arena" style={{ maxWidth: '920px', margin: '0 auto' }}>
+      <div className="archive-panel halftone-band">
         {/* Compact Gameplay Status Bar */}
-        <div className="section-header" style={{ marginBottom: '0.9rem', paddingBottom: '0.75rem', borderBottom: '1px solid var(--border-subtle)' }}>
+        <div className="section-header" style={{ marginBottom: '1rem', paddingBottom: '0.85rem', borderBottom: '1px solid var(--border-subtle)' }}>
           <div className="pill-row">
-            <span className="badge badge-demo">Round {roundIndex} / {sessionLength}</span>
+            <span className="archive-index" style={{ color: 'var(--accent-orange-bright)', fontWeight: 700 }}>
+              CASE {String(roundIndex).padStart(2, '0')} / {String(sessionLength).padStart(2, '0')}
+            </span>
             <span className="badge badge-demo">
               <Trophy size={12} color="var(--accent-cyan)" /> Score: <strong style={{ color: 'var(--text-primary)' }}>{score}</strong>
             </span>
@@ -1069,18 +1074,33 @@ export default function MysteryMode({
         {/* Active Round Gameplay */}
         {!isLoading && !unavailableInfo && challengeData && (
           <div>
-            <div className="section-header" style={{ marginBottom: '0.85rem' }}>
-              <h3 data-testid="challenge-prompt-heading" style={{ fontSize: '1.2rem', fontWeight: 800, color: 'var(--accent-cyan)', margin: 0 }}>
+            <div style={{ textAlign: 'center', marginBottom: '1.15rem' }}>
+              <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap', marginBottom: '0.35rem' }}>
+                <span className="archive-index" style={{ color: 'var(--accent-cyan)' }}>
+                  {challengeData.questionType === 'character' ? 'SEALED EXHIBIT // CHARACTER' : 'SEALED EXHIBIT // SERIES'}
+                </span>
+                <span className="archive-index" style={{ color: 'var(--text-muted)' }}>
+                  ATTEMPTS {challengeData.attemptsUsed || 0} / {challengeData.maxAttempts || 5}
+                </span>
+              </div>
+              <h3 data-testid="challenge-prompt-heading" className="editorial-title" style={{ fontSize: 'clamp(1.65rem, 3.2vw, 2.25rem)', color: 'var(--text-primary)', margin: 0 }}>
                 {challengeData.questionType === 'character' ? 'Name This Character' : 'Name This Anime'}
               </h3>
-              <span style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>
-                Attempts: {challengeData.attemptsUsed || 0} / {challengeData.maxAttempts || 5}
-              </span>
             </div>
 
             {challengeData.imageUrl && (
-              <div style={{ marginBottom: '1rem', textAlign: 'center' }}>
-                <div style={{ display: 'inline-block', overflow: 'hidden', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-subtle)', width: '220px', height: '280px' }}>
+              <div style={{ marginBottom: '1.35rem', textAlign: 'center' }}>
+                <div
+                  className="poster-frame"
+                  style={{
+                    display: 'inline-block',
+                    width: 'min(290px, 78vw)',
+                    aspectRatio: '3 / 4',
+                    background: 'var(--bg-void)',
+                    border: '1px solid rgba(255, 90, 31, 0.38)',
+                    boxShadow: '0 22px 48px rgba(0,0,0,0.55)'
+                  }}
+                >
                   <img
                     src={challengeData.imageUrl}
                     alt={challengeData.imageKind === 'character_portrait' ? 'Character portrait challenge' : 'Anime poster artwork'}
@@ -1088,20 +1108,20 @@ export default function MysteryMode({
                     style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block', ...getVisualStyle() }}
                   />
                 </div>
-                <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginTop: '0.35rem' }}>
+                <div className="archive-index" style={{ color: 'var(--text-muted)', marginTop: '0.55rem' }}>
                   {challengeData.imageAttribution}
                   {!revealCompleted && ' • Progressive client-side blur/crop reveal tied to hints'}
                 </div>
               </div>
             )}
 
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem', marginBottom: '1rem' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '0.65rem', marginBottom: '1.15rem' }}>
               {(challengeData.revealedHints || []).map((hint, idx) => (
-                <div key={hint.stage || idx} data-testid={`challenge-hint-${idx + 1}`} className="surface-subcard">
-                  <div style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--accent-cyan)', marginBottom: '0.15rem' }}>
+                <div key={hint.stage || idx} data-testid={`challenge-hint-${idx + 1}`} className="surface-subcard" style={{ padding: '0.75rem 0.9rem' }}>
+                  <div className="archive-index" style={{ color: 'var(--accent-orange-bright)', marginBottom: '0.25rem' }}>
                     {hint.label || `Clue ${idx + 1}`}
                   </div>
-                  <div style={{ fontSize: '0.9rem', color: 'var(--text-primary)' }}>{hint.text}</div>
+                  <div style={{ fontSize: '0.92rem', color: 'var(--text-primary)', lineHeight: 1.45 }}>{hint.text}</div>
                 </div>
               ))}
             </div>

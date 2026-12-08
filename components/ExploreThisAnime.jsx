@@ -37,6 +37,7 @@ export default function ExploreThisAnime({
   const [details, setDetails] = useState(initialDetails);
   const [loading, setLoading] = useState(false);
   const [showLaterThemes, setShowLaterThemes] = useState(Boolean(spoilerOptIn));
+  const [selectedCharIdx, setSelectedCharIdx] = useState(0);
 
   useEffect(() => {
     if (initialDetails) {
@@ -214,13 +215,15 @@ export default function ExploreThisAnime({
                 </section>
               )}
 
-              {/* Related Characters */}
-              {characters.length > 0 && (
+              {/* Related Characters (Interactive Lineup + Selected Character Profile) */}
+              {characters.length > 0 && (() => {
+                const activeChar = characters[selectedCharIdx] || characters[0];
+                return (
                 <section className="surface-subcard" aria-label="Related Characters">
-                  <div className="section-header" style={{ marginBottom: '0.5rem' }}>
+                  <div className="section-header" style={{ marginBottom: '0.6rem' }}>
                     <h4 style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '0.35rem', margin: 0 }}>
                       <Users size={14} color="var(--accent-cyan)" />
-                      Cast &amp; Characters
+                      Interactive Cast Lineup ({characters.length})
                     </h4>
                     {onChallengeCharacter && (
                       <button
@@ -233,23 +236,57 @@ export default function ExploreThisAnime({
                       </button>
                     )}
                   </div>
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(105px, 1fr))', gap: '0.5rem' }}>
+
+                  {activeChar && (
+                    <div data-testid="selected-character-profile" style={{ display: 'flex', gap: '0.85rem', alignItems: 'center', background: 'var(--bg-card)', padding: '0.65rem', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border-strong)', marginBottom: '0.65rem', flexWrap: 'wrap' }}>
+                      <img
+                        src={activeChar.imageUrl || LOCAL_POSTER_FALLBACK}
+                        alt={activeChar.name}
+                        onError={handleImageFallback}
+                        style={{ width: '64px', height: '86px', objectFit: 'cover', borderRadius: '4px', flexShrink: 0 }}
+                      />
+                      <div style={{ flex: '1 1 180px' }}>
+                        <div className="archive-index" style={{ fontSize: '0.65rem' }}>{activeChar.role || 'CHARACTER'} • {details.title}</div>
+                        <div style={{ fontSize: '0.96rem', fontWeight: 700, color: 'var(--text-primary)' }}>{activeChar.name}</div>
+                        {activeChar.sourceUrl && (
+                          <a href={activeChar.sourceUrl} target="_blank" rel="noopener noreferrer" style={{ fontSize: '0.72rem', color: 'var(--accent-cyan)', display: 'inline-flex', alignItems: 'center', gap: '0.2rem', marginTop: '0.2rem' }}>
+                            Verified Character Record <ExternalLink size={10} />
+                          </a>
+                        )}
+                      </div>
+                    </div>
+                  )}
+
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(96px, 1fr))', gap: '0.45rem' }}>
                     {characters.map((ch, idx) => (
-                      <div key={ch.id || idx} style={{ background: 'var(--bg-card)', borderRadius: 'var(--radius-sm)', padding: '0.35rem', border: '1px solid var(--border-subtle)', textAlign: 'center' }}>
+                      <button
+                        type="button"
+                        key={ch.id || idx}
+                        onClick={() => setSelectedCharIdx(idx)}
+                        style={{
+                          background: idx === selectedCharIdx ? 'rgba(255, 90, 31, 0.14)' : 'var(--bg-card)',
+                          borderRadius: 'var(--radius-sm)',
+                          padding: '0.35rem',
+                          border: idx === selectedCharIdx ? '1px solid var(--accent-signal)' : '1px solid var(--border-subtle)',
+                          textAlign: 'center',
+                          cursor: 'pointer'
+                        }}
+                      >
                         <img
                           src={ch.imageUrl || LOCAL_POSTER_FALLBACK}
                           alt={ch.name}
                           loading="lazy"
                           onError={handleImageFallback}
-                          style={{ width: '100%', height: '88px', objectFit: 'cover', borderRadius: '4px', marginBottom: '0.25rem' }}
+                          style={{ width: '100%', height: '82px', objectFit: 'cover', borderRadius: '4px', marginBottom: '0.25rem' }}
                         />
-                        <div style={{ fontSize: '0.73rem', fontWeight: 700, color: 'var(--text-primary)' }}>{ch.name}</div>
-                        <div style={{ fontSize: '0.67rem', color: 'var(--accent-cyan)' }}>{ch.role || 'Character'}</div>
-                      </div>
+                        <div style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--text-primary)' }}>{ch.name}</div>
+                        <div style={{ fontSize: '0.65rem', color: 'var(--accent-cyan)' }}>{ch.role || 'Character'}</div>
+                      </button>
                     ))}
                   </div>
                 </section>
-              )}
+                );
+              })()}
             </>
           )}
         </div>

@@ -1,36 +1,12 @@
 // components/SearchBar.jsx
-import React from 'react';
-import { Search, Sparkles, X, RotateCcw } from 'lucide-react';
+import React, { useState } from 'react';
+import { Search, X, RotateCcw, AlignLeft, SlidersHorizontal } from 'lucide-react';
 
-const EXAMPLE_PROMPTS = [
-  {
-    label: "Microwave & gel bananas",
-    text: "A mad scientist in Akihabara puts green bananas in a modified microwave and accidentally sends text messages to the past."
-  },
-  {
-    label: "Potato chip & black notebook",
-    text: "A genius high schooler finds a dropped death god notebook, eats a potato chip while watching a hidden mini TV, and fights a crouching detective."
-  },
-  {
-    label: "Decapitation in episode 3",
-    text: "A dark magical girl anime where a blonde girl with muskets gets her head bitten off by a candy clown witch in episode 3."
-  },
-  {
-    label: "Parents turned into pigs",
-    text: "A girl wanders into an abandoned amusement park and her parents turn into giant pigs after gorging at food stalls, leading to a spirit bathhouse."
-  },
-  {
-    label: "Eyepatch & 1000 minus 7",
-    text: "A college boy gets transplanted ghoul organs, wears an eyepatch, and has his hair turn white while counting backwards from 1000 by 7 during torture."
-  },
-  {
-    label: "Comet & body swap",
-    text: "A high school boy in Tokyo and a rural shrine maiden wake up in each other's bodies and write notes on their hands before a comet splits in half."
-  },
-  {
-    label: "Bunny girl in library",
-    text: "A high school boy sees a famous teenage actress walking around a quiet public library wearing a bunny girl suit, but nobody else can see her."
-  }
+const CONSOLIDATED_MODES = [
+  { id: 'story', label: 'Scene & Story' },
+  { id: 'title', label: 'Exact Title' },
+  { id: 'character', label: 'Character' },
+  { id: 'screenshot', label: 'Screenshot' }
 ];
 
 export default function SearchBar({
@@ -40,9 +16,32 @@ export default function SearchBar({
   onNewSearch,
   hasActiveSearch = false,
   isLoading,
-  searchMode,
-  onChangeSearchMode
+  searchMode = 'story',
+  currentMode = 'story',
+  onChangeSearchMode,
+  onChangeUnifiedMode,
+  selectedExample = null,
+  onToggleClueBuilder,
+  showClueBuilder = false
 }) {
+  const [isMultiline, setIsMultiline] = useState(false);
+
+  const activeUnifiedMode = currentMode === 'character'
+    ? 'character'
+    : currentMode === 'screenshot'
+      ? 'screenshot'
+      : searchMode === 'title'
+        ? 'title'
+        : 'story';
+
+  const handleModeClick = (modeId) => {
+    if (onChangeUnifiedMode) {
+      onChangeUnifiedMode(modeId);
+    } else if (onChangeSearchMode) {
+      onChangeSearchMode(modeId === 'title' ? 'title' : 'story');
+    }
+  };
+
   const handleSubmit = (e) => {
     e.preventDefault();
     if (query.trim() && !isLoading) {
@@ -51,194 +50,214 @@ export default function SearchBar({
   };
 
   const handleKeyDown = (e) => {
+    if (isMultiline) {
+      if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+        e.preventDefault();
+        handleSubmit(e);
+      }
+      return;
+    }
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
       handleSubmit(e);
     }
   };
 
-  return (
-    <div className="panel" style={{ marginBottom: '1.5rem' }}>
-      <form onSubmit={handleSubmit}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.65rem', flexWrap: 'wrap', gap: '0.5rem' }}>
-          <label
-            htmlFor="recall-input"
-            style={{
-              fontSize: '1.05rem',
-              fontWeight: 700,
-              color: 'var(--text-primary)',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.4rem'
-            }}
-          >
-            <Sparkles size={16} color="var(--accent-cyan)" />
-            What do you remember?
-          </label>
+  const placeholder = activeUnifiedMode === 'title'
+    ? 'Enter anime title (e.g. Steins;Gate, Cowboy Bebop)...'
+    : 'Describe a scene, character, power, or memory fragment...';
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-            {/* Explicit New Search Control */}
-            {hasActiveSearch && (
+  return (
+    <div className="compact-search-shell">
+      {/* Consolidated Mode Selector */}
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '0.65rem' }}>
+        <div
+          role="tablist"
+          aria-label="Search Mode"
+          className="search-mode-grid"
+          style={{
+            display: 'inline-flex',
+            flexWrap: 'wrap',
+            gap: '0.25rem',
+            background: 'rgba(23, 26, 36, 0.72)',
+            padding: '0.22rem',
+            borderRadius: '999px',
+            border: '1px solid var(--border-subtle)'
+          }}
+        >
+          {CONSOLIDATED_MODES.map((m) => {
+            const isActive = activeUnifiedMode === m.id;
+            return (
               <button
+                key={m.id}
                 type="button"
-                onClick={() => onNewSearch()}
-                className="btn btn-secondary"
+                role="tab"
+                aria-selected={isActive}
+                onClick={() => handleModeClick(m.id)}
                 style={{
-                  padding: '0.25rem 0.65rem',
-                  fontSize: '0.78rem',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '0.35rem'
+                  background: isActive ? 'var(--accent-signal)' : 'transparent',
+                  color: isActive ? '#FFFFFF' : 'var(--text-secondary)',
+                  border: 'none',
+                  padding: '0.26rem 0.7rem',
+                  borderRadius: '999px',
+                  fontSize: '0.75rem',
+                  fontWeight: isActive ? 700 : 500,
+                  cursor: 'pointer',
+                  transition: 'background 0.15s ease, color 0.15s ease'
                 }}
-                title="Reset clues, candidate history, exclusions, and start fresh"
               >
-                <RotateCcw size={13} />
-                <span>New Search</span>
+                {m.label}
               </button>
+            );
+          })}
+        </div>
+
+        {hasActiveSearch && (
+          <button
+            type="button"
+            onClick={() => onNewSearch()}
+            className="btn btn-ghost"
+            style={{ padding: '0.25rem 0.6rem', fontSize: '0.76rem' }}
+            title="Reset clues, candidate history, exclusions, and start fresh"
+          >
+            <RotateCcw size={13} />
+            <span>New Search</span>
+          </button>
+        )}
+      </div>
+
+      {/* Compact Expanding Input + Single Primary Submit Action */}
+      {(activeUnifiedMode === 'story' || activeUnifiedMode === 'title') && (
+        <form onSubmit={handleSubmit}>
+          <div className={`compact-search-bar ${isMultiline ? 'is-multiline' : ''}`}>
+            {isMultiline ? (
+              <textarea
+                id="recall-input"
+                rows={3}
+                value={query}
+                onChange={(e) => onChangeQuery(e.target.value)}
+                onKeyDown={handleKeyDown}
+                placeholder={placeholder}
+                aria-label="Describe what you remember"
+                style={{
+                  flex: 1,
+                  width: '100%',
+                  background: 'transparent',
+                  border: 'none',
+                  color: 'var(--text-primary)',
+                  fontSize: '0.94rem',
+                  lineHeight: 1.45,
+                  resize: 'vertical',
+                  outline: 'none',
+                  fontFamily: 'inherit',
+                  padding: '0.35rem 0'
+                }}
+              />
+            ) : (
+              <input
+                id="recall-input"
+                type="text"
+                value={query}
+                onChange={(e) => onChangeQuery(e.target.value)}
+                onKeyDown={handleKeyDown}
+                placeholder={placeholder}
+                aria-label="Describe what you remember"
+                style={{
+                  flex: 1,
+                  width: '100%',
+                  background: 'transparent',
+                  border: 'none',
+                  color: 'var(--text-primary)',
+                  fontSize: '0.94rem',
+                  outline: 'none',
+                  fontFamily: 'inherit',
+                  padding: '0.45rem 0'
+                }}
+              />
             )}
 
-            {/* Search Mode Toggle */}
-            <div style={{ display: 'flex', gap: '0.35rem', background: 'var(--bg-main)', padding: '0.2rem', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border-subtle)' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', flexShrink: 0, justifyContent: 'flex-end' }}>
+              {query && (
+                <button
+                  type="button"
+                  onClick={() => onChangeQuery('')}
+                  className="btn btn-ghost"
+                  style={{ padding: '0.35rem', borderRadius: 'var(--radius-sm)' }}
+                  aria-label="Clear search input"
+                >
+                  <X size={15} />
+                </button>
+              )}
+
               <button
-                type="button"
-                onClick={() => onChangeSearchMode('story')}
+                type="submit"
+                data-testid="primary-recall-submit"
+                disabled={isLoading || !query.trim()}
+                className="btn btn-primary"
                 style={{
-                  background: searchMode === 'story' ? 'var(--accent-violet)' : 'transparent',
-                  color: searchMode === 'story' ? '#FFFFFF' : 'var(--text-secondary)',
-                  border: 'none',
-                  padding: '0.2rem 0.55rem',
-                  borderRadius: '4px',
-                  fontSize: '0.75rem',
-                  cursor: 'pointer',
-                  fontWeight: 600
+                  padding: '0.52rem 1rem',
+                  borderRadius: 'var(--radius-md)',
+                  opacity: isLoading || !query.trim() ? 0.58 : 1,
+                  whiteSpace: 'nowrap'
                 }}
+                aria-label="Recall Anime"
               >
-                Story / Scene
-              </button>
-              <button
-                type="button"
-                onClick={() => onChangeSearchMode('title')}
-                style={{
-                  background: searchMode === 'title' ? 'var(--accent-violet)' : 'transparent',
-                  color: searchMode === 'title' ? '#FFFFFF' : 'var(--text-secondary)',
-                  border: 'none',
-                  padding: '0.2rem 0.55rem',
-                  borderRadius: '4px',
-                  fontSize: '0.75rem',
-                  cursor: 'pointer',
-                  fontWeight: 600
-                }}
-              >
-                Exact Title
+                <Search size={15} />
+                <span>{isLoading ? 'Recalling...' : 'Recall'}</span>
               </button>
             </div>
           </div>
-        </div>
 
-        <div style={{ position: 'relative' }}>
-          <textarea
-            id="recall-input"
-            rows={searchMode === 'title' ? 1 : 3}
-            value={query}
-            onChange={(e) => onChangeQuery(e.target.value)}
-            onKeyDown={handleKeyDown}
-            placeholder={
-              searchMode === 'title'
-                ? "Enter anime title (e.g., Steins;Gate, Death Note)..."
-                : "Describe anything: a weird scene, a character's clothes, powers, when or where you watched it, dialogue, setting, or ending twist..."
-            }
-            style={{
-              width: '100%',
-              background: 'var(--bg-input)',
-              border: '1px solid var(--border-subtle)',
-              borderRadius: 'var(--radius-md)',
-              padding: '0.85rem 3.5rem 0.85rem 0.95rem',
-              color: 'var(--text-primary)',
-              fontSize: '0.94rem',
-              resize: 'vertical',
-              outline: 'none',
-              fontFamily: 'inherit',
-              transition: 'border-color 0.2s ease',
-              minHeight: searchMode === 'title' ? '46px' : '82px'
-            }}
-          />
+          {/* Concise Selected Example Label (never duplicates submit button) */}
+          {selectedExample && (
+            <div
+              data-testid="selected-example-label"
+              style={{
+                marginTop: '0.5rem',
+                fontSize: '0.78rem',
+                color: 'var(--text-secondary)'
+              }}
+            >
+              Selected memory: <strong style={{ color: 'var(--accent-orange-bright)' }}>{selectedExample.title}</strong> &mdash; {selectedExample.label}
+            </div>
+          )}
 
-          <div style={{ position: 'absolute', right: '0.65rem', top: '0.65rem', display: 'flex', gap: '0.35rem' }}>
-            {query && (
+          {isMultiline && (
+            <div style={{ marginTop: '0.35rem', fontSize: '0.72rem', color: 'var(--text-muted)' }}>
+              Enter inserts a new line. Press Ctrl+Enter or click Recall to search.
+            </div>
+          )}
+
+          {/* Secondary Actions: Multiline Expand & Clue Builder */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', flexWrap: 'wrap', marginTop: '0.6rem' }}>
+            <button
+              type="button"
+              data-testid="toggle-multiline-btn"
+              onClick={() => setIsMultiline(prev => !prev)}
+              aria-expanded={isMultiline}
+              className="btn btn-ghost"
+              style={{ fontSize: '0.76rem', padding: '0.2rem 0.45rem', color: 'var(--text-secondary)' }}
+            >
+              <AlignLeft size={13} />
+              <span>{isMultiline ? 'Compact single line' : 'Longer memory (multiline)'}</span>
+            </button>
+
+            {onToggleClueBuilder && (
               <button
                 type="button"
-                onClick={() => onChangeQuery('')}
-                className="btn-ghost"
-                style={{ padding: '0.3rem', borderRadius: 'var(--radius-sm)' }}
-                aria-label="Clear search input"
+                data-testid="toggle-clue-builder-btn"
+                onClick={onToggleClueBuilder}
+                aria-expanded={showClueBuilder}
+                className="btn btn-ghost"
+                style={{ fontSize: '0.76rem', padding: '0.2rem 0.45rem', color: showClueBuilder ? 'var(--accent-cyan)' : 'var(--text-secondary)' }}
               >
-                <X size={16} />
+                <SlidersHorizontal size={13} />
+                <span>{showClueBuilder ? 'Hide clue builder' : 'Open visual clue builder'}</span>
               </button>
             )}
-            <button
-              type="submit"
-              disabled={isLoading || !query.trim()}
-              className="btn btn-primary"
-              style={{
-                padding: '0.45rem 0.85rem',
-                opacity: isLoading || !query.trim() ? 0.6 : 1
-              }}
-              aria-label="Recall Anime"
-            >
-              {isLoading ? (
-                <span style={{ fontSize: '0.82rem' }}>Recalling...</span>
-              ) : (
-                <>
-                  <Search size={15} />
-                  <span style={{ fontSize: '0.85rem' }}>Recall</span>
-                </>
-              )}
-            </button>
           </div>
-        </div>
-      </form>
-
-      {/* Clickable Example Prompts */}
-      <div style={{ marginTop: '0.85rem' }}>
-        <p style={{ fontSize: '0.76rem', color: 'var(--text-muted)', marginBottom: '0.4rem', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-          Try an example memory:
-        </p>
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem' }}>
-          {EXAMPLE_PROMPTS.map((ex, idx) => (
-            <button
-              key={idx}
-              type="button"
-              onClick={() => {
-                if (onNewSearch) {
-                  onNewSearch(ex.text);
-                } else {
-                  onChangeQuery(ex.text);
-                }
-              }}
-              style={{
-                background: 'rgba(255, 255, 255, 0.04)',
-                border: '1px solid var(--border-subtle)',
-                color: 'var(--text-secondary)',
-                padding: '0.28rem 0.65rem',
-                borderRadius: 'var(--radius-full)',
-                fontSize: '0.78rem',
-                cursor: 'pointer',
-                transition: 'all 0.15s ease'
-              }}
-              onMouseEnter={(e) => {
-                e.currentTarget.style.borderColor = 'var(--accent-violet-light)';
-                e.currentTarget.style.color = 'var(--text-primary)';
-              }}
-              onMouseLeave={(e) => {
-                e.currentTarget.style.borderColor = 'var(--border-subtle)';
-                e.currentTarget.style.color = 'var(--text-secondary)';
-              }}
-            >
-              {ex.label}
-            </button>
-          ))}
-        </div>
-      </div>
+        </form>
+      )}
     </div>
   );
 }

@@ -11,12 +11,13 @@ import ScreenshotSearch from '../components/ScreenshotSearch';
 import MysteryMode from '../components/MysteryMode';
 import SavedHistory from '../components/SavedHistory';
 import SimilarVibes from '../components/SimilarVibes';
-import VisualExamples from '../components/VisualExamples';
+import RecallHeroArtwork from '../components/RecallHeroArtwork';
 import VisualClueHelper from '../components/VisualClueHelper';
 import CelebrationModal from '../components/CelebrationModal';
 import RefineModal from '../components/RefineModal';
 import AgentActivity from '../components/AgentActivity';
 import DiscoverHub from '../components/DiscoverHub';
+import FragmentToFocus from '../components/FragmentToFocus';
 import Footer from '../components/Footer';
 import {
   EMPTY_COLLECTION,
@@ -58,17 +59,52 @@ export default function Home() {
   const [collection, setCollection] = useState(EMPTY_COLLECTION);
   const [challengeSelectedAnime, setChallengeSelectedAnime] = useState([]);
   const [practiceMissedQueue, setPracticeMissedQueue] = useState([]);
+  const [reducedMotion, setReducedMotion] = useState(false);
+  const [showFragmentFocus, setShowFragmentFocus] = useState(true);
+  const [selectedExample, setSelectedExample] = useState(null);
+  const [showClueBuilder, setShowClueBuilder] = useState(false);
   const historyItems = collection.foundAnime || [];
 
   // Race condition & cancellation protection: invalidate & abort stale/cancelled requests
   const activeRequestIdRef = useRef(0);
   const activeAbortControllerRef = useRef(null);
 
-  // Load & migrate saved collection from localStorage on mount
+  // Load & migrate saved collection from localStorage + sync browser Back/Forward & reduced motion
   useEffect(() => {
     const { collection: loaded } = loadCollectionFromStorage();
     setCollection(loaded);
+
+    try {
+      if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        setReducedMotion(true);
+      }
+      const params = new URLSearchParams(window.location.search);
+      const sec = params.get('section');
+      if (sec && ['recall', 'discover', 'challenges', 'collection'].includes(sec)) {
+        setActiveSection(sec);
+      }
+      const onPopState = (e) => {
+        const nextSec = e.state?.section || new URLSearchParams(window.location.search).get('section') || 'recall';
+        if (['recall', 'discover', 'challenges', 'collection'].includes(nextSec)) {
+          setActiveSection(nextSec);
+        }
+      };
+      window.addEventListener('popstate', onPopState);
+      return () => window.removeEventListener('popstate', onPopState);
+    } catch {}
   }, []);
+
+  const navigateToSection = (sec) => {
+    setActiveSection(sec);
+    if (sec === 'recall' && currentMode !== 'story' && currentMode !== 'character' && currentMode !== 'screenshot') {
+      setCurrentMode('story');
+    }
+    try {
+      const url = new URL(window.location.href);
+      url.searchParams.set('section', sec);
+      window.history.pushState({ section: sec }, '', url.toString());
+    } catch {}
+  };
 
   const updateCollection = (updater) => {
     setCollection(prev => {
@@ -115,13 +151,44 @@ export default function Home() {
     const list = Array.isArray(animeOrList) ? animeOrList : [animeOrList];
     setPracticeMissedQueue([]);
     setChallengeSelectedAnime(list);
-    setActiveSection('challenges');
+    navigateToSection('challenges');
   };
 
   const handlePracticeMissedFromCollection = (missedList) => {
     setChallengeSelectedAnime([]);
     setPracticeMissedQueue(Array.isArray(missedList) ? missedList : []);
-    setActiveSection('challenges');
+    navigateToSection('challenges');
+  };
+
+  const handleLooksFamiliar = (cand) => {
+    if (!cand) return;
+    const visualHints = [];
+    if (Array.isArray(cand.genres) && cand.genres[0]) {
+      visualHints.push({
+        id: `familiar-genre-${Date.now()}`,
+        category: 'genre',
+        text: cand.genres[0],
+        confidence: 'maybe'
+      });
+    }
+    if (cand.year) {
+      visualHints.push({
+        id: `familiar-era-${Date.now() + 1}`,
+        category: 'approx_year',
+        text: `Around ${cand.year}`,
+        confidence: 'maybe'
+      });
+    }
+    if (visualHints.length === 0) return;
+    const existingTexts = new Set(clues.map(c => c.text.toLowerCase()));
+    const merged = [...clues, ...visualHints.filter(h => !existingTexts.has(h.text.toLowerCase()))];
+    setClues(merged);
+    executeSearch({ customClues: merged, isRefinement: true });
+  };
+
+  const handleUnsureCandidate = (cand) => {
+    if (!cand?.title) return;
+    setReasoningSummary(`Marked "${cand.title}" as unsure without excluding it. Refine or add clues to narrow down.`);
   };
 
   // Reopen a saved search from history
@@ -195,6 +262,18 @@ export default function Home() {
     setSearchMode(newMode);
     if (clues.length > 0 || candidates.length > 0) {
       handleNewSearch(query, newMode);
+    }
+  };
+
+  const handleUnifiedModeChange = (modeId) => {
+    if (modeId === 'character' || modeId === 'screenshot') {
+      setCurrentMode(modeId);
+      return;
+    }
+    setCurrentMode('story');
+    const nextSearchMode = modeId === 'title' ? 'title' : 'story';
+    if (nextSearchMode !== searchMode) {
+      handleChangeSearchMode(nextSearchMode);
     }
   };
 
@@ -355,49 +434,19 @@ export default function Home() {
   const hasActiveSearch = clues.length > 0 || candidates.length > 0 || excludedIds.length > 0;
 
   return (
-    <div className="app-container">
+    <div className={`app-container ${reducedMotion ? 'reduced-motion' : ''}`}>
       {/* Header & Global Four-Section Navigation */}
       <Header
         activeSection={activeSection}
-        onSelectSection={(sec) => {
-          setActiveSection(sec);
-          if (sec === 'recall' && currentMode !== 'story' && currentMode !== 'character' && currentMode !== 'screenshot') {
-            setCurrentMode('story');
-          }
-        }}
+        onSelectSection={navigateToSection}
         currentMode={currentMode}
         onSelectMode={(mode) => setCurrentMode(mode)}
         isDemoMode={isDemoMode}
         providerStatus={providerStatus}
         geminiDiagnostics={geminiDiagnostics}
+        reducedMotion={reducedMotion}
+        onToggleReducedMotion={() => setReducedMotion(r => !r)}
       />
-
-      {/* Recall Sub-Mode Switcher */}
-      {activeSection === 'recall' && (
-        <div style={{ display: 'flex', justifyContent: 'center', gap: '0.45rem', flexWrap: 'wrap', marginBottom: '1.25rem' }}>
-          {[
-            { id: 'story', label: 'Story / Exact Title' },
-            { id: 'character', label: 'Character Finder' },
-            { id: 'screenshot', label: 'Screenshot Search' }
-          ].map(sub => (
-            <button
-              key={sub.id}
-              type="button"
-              onClick={() => setCurrentMode(sub.id)}
-              className="btn btn-secondary"
-              style={{
-                fontSize: '0.78rem',
-                padding: '0.32rem 0.75rem',
-                background: currentMode === sub.id ? 'rgba(139, 92, 246, 0.22)' : 'var(--bg-input)',
-                borderColor: currentMode === sub.id ? 'var(--accent-violet)' : 'var(--border-subtle)',
-                color: currentMode === sub.id ? 'var(--text-primary)' : 'var(--text-secondary)'
-              }}
-            >
-              {sub.label}
-            </button>
-          ))}
-        </div>
-      )}
 
       {/* Error state alert */}
       {errorMessage && (
@@ -430,26 +479,103 @@ export default function Home() {
       {/* Mode View: Story / Scene Search (Default) */}
       {activeSection === 'recall' && currentMode === 'story' && (
         <main>
-          {/* Top Search Area */}
-          <SearchBar
-            query={query}
-            onChangeQuery={(val) => setQuery(val)}
-            onSearch={() => executeSearch({ isNewSearch: clues.length === 0 })}
-            onNewSearch={handleNewSearch}
-            hasActiveSearch={hasActiveSearch}
-            isLoading={isLoading}
-            searchMode={searchMode}
-            onChangeSearchMode={handleChangeSearchMode}
-          />
+          {!hasActiveSearch && !isLoading ? (
+            <section className="recall-hero-grid" aria-label="Memory Recovery">
+              {/* LEFT: Expressive Editorial Headline, Supporting Copy, Compact Search */}
+              <div className="recall-hero-copy">
+                <span className="archive-index" style={{ color: 'var(--accent-orange-bright)', fontWeight: 700 }}>
+                  01 // MEMORY RECOVERY
+                </span>
+                <h1 className="recall-hero-headline">
+                  Recover fragments of <span className="editorial-accent">anime memories.</span>
+                </h1>
+                <p className="recall-hero-sub">
+                  Describe a half-remembered scene, character, or title. AniRecall compares your clues with anime catalog records.
+                </p>
 
-          {/* Visual Clue Selector Helper ("Help Me Remember") */}
-          <VisualClueHelper
-            clues={clues}
-            onUpdateClues={(newClues) => {
-              setClues(newClues);
-              executeSearch({ customClues: newClues, isRefinement: true });
-            }}
-          />
+                <SearchBar
+                  query={query}
+                  onChangeQuery={(val) => {
+                    setQuery(val);
+                    if (selectedExample && val !== selectedExample.query) {
+                      setSelectedExample(null);
+                    }
+                  }}
+                  onSearch={() => {
+                    setSelectedExample(null);
+                    executeSearch({ isNewSearch: clues.length === 0 });
+                  }}
+                  onNewSearch={(q = '', m) => {
+                    setSelectedExample(null);
+                    handleNewSearch(q, m);
+                  }}
+                  hasActiveSearch={hasActiveSearch}
+                  isLoading={isLoading}
+                  searchMode={searchMode}
+                  currentMode={currentMode}
+                  onChangeSearchMode={handleChangeSearchMode}
+                  onChangeUnifiedMode={handleUnifiedModeChange}
+                  selectedExample={selectedExample}
+                  showClueBuilder={showClueBuilder}
+                  onToggleClueBuilder={() => setShowClueBuilder(prev => !prev)}
+                />
+
+                {showClueBuilder && (
+                  <div style={{ width: '100%', maxWidth: '580px', marginTop: '0.9rem' }}>
+                    <VisualClueHelper
+                      clues={clues}
+                      onUpdateClues={(newClues) => {
+                        setClues(newClues);
+                        executeSearch({ customClues: newClues, isRefinement: true });
+                      }}
+                    />
+                  </div>
+                )}
+              </div>
+
+              {/* RIGHT: Dominant Selected Artwork / 3D Memory Gallery */}
+              <RecallHeroArtwork
+                selectedId={selectedExample?.id || null}
+                reducedMotion={reducedMotion}
+                onSelectExample={(item) => {
+                  setSelectedExample(item);
+                  setQuery(item.query);
+                }}
+              />
+            </section>
+          ) : (
+            <>
+              <div style={{ marginBottom: '1.25rem' }}>
+                <SearchBar
+                  query={query}
+                  onChangeQuery={(val) => setQuery(val)}
+                  onSearch={() => executeSearch({ isNewSearch: clues.length === 0 })}
+                  onNewSearch={(q = '', m) => {
+                    setSelectedExample(null);
+                    handleNewSearch(q, m);
+                  }}
+                  hasActiveSearch={hasActiveSearch}
+                  isLoading={isLoading}
+                  searchMode={searchMode}
+                  currentMode={currentMode}
+                  onChangeSearchMode={handleChangeSearchMode}
+                  onChangeUnifiedMode={handleUnifiedModeChange}
+                  showClueBuilder={showClueBuilder}
+                  onToggleClueBuilder={() => setShowClueBuilder(prev => !prev)}
+                />
+              </div>
+
+              {showClueBuilder && (
+                <VisualClueHelper
+                  clues={clues}
+                  onUpdateClues={(newClues) => {
+                    setClues(newClues);
+                    executeSearch({ customClues: newClues, isRefinement: true });
+                  }}
+                />
+              )}
+            </>
+          )}
 
           {/* Recovery Actions near the top when search yields 0 candidates */}
           {hasActiveSearch && candidates.length === 0 && !isLoading && (
@@ -509,21 +635,17 @@ export default function Home() {
             </div>
           )}
 
-          {/* Image-backed Example Searches (Shown ONLY on welcoming initial start state) */}
-          {!hasActiveSearch && !isLoading && (
-            <VisualExamples
-              onSelectExample={(exampleText) => {
-                handleNewSearch(exampleText);
-              }}
-            />
-          )}
-
-          {/* Desktop Two-Column Layout */}
-          <div className="main-workspace">
+          {/* Desktop Two-Column Layout (Shown during active search or loading) */}
+          {(hasActiveSearch || isLoading) && (
+            <div className="main-workspace">
             {/* Left Column: Clue Management & Agent Conversation */}
             <section aria-label="Memory Clues and Follow-up Questions">
               <ClueManager
                 clues={clues}
+                onApplyClues={(newClues) => {
+                  setClues(newClues);
+                  executeSearch({ customClues: newClues, isRefinement: true });
+                }}
                 onUpdateClues={(newClues) => {
                   setClues(newClues);
                   executeSearch({ customClues: newClues, isRefinement: true });
@@ -572,6 +694,14 @@ export default function Home() {
 
             {/* Right Column: Ranked Grounded Results & Agent Activity */}
             <section aria-label="Candidate Results">
+              {showFragmentFocus && candidates.length > 0 && !isLoading && (
+                <FragmentToFocus
+                  clues={clues}
+                  topCandidate={candidates[0]}
+                  reducedMotion={reducedMotion}
+                  onSkip={() => setShowFragmentFocus(false)}
+                />
+              )}
               <AgentActivity
                 trace={collaborationTrace}
                 hasActiveSearch={hasActiveSearch}
@@ -582,6 +712,8 @@ export default function Home() {
                 searchSessionId={searchSessionId}
                 onConfirmCandidate={handleConfirmCandidate}
                 onExcludeCandidate={handleExcludeCandidate}
+                onLooksFamiliar={handleLooksFamiliar}
+                onUnsureCandidate={handleUnsureCandidate}
                 onRefineCandidate={handleOpenRefineModal}
                 onCompareCandidates={handleCompareCandidates}
                 onPlayFromAnime={handlePlayFromAnime}
@@ -591,30 +723,63 @@ export default function Home() {
                 isLoading={isLoading}
               />
             </section>
-          </div>
+            </div>
+          )}
         </main>
       )}
 
       {/* Mode View: Character Finder */}
       {activeSection === 'recall' && currentMode === 'character' && (
-        <CharacterFinder
-          onSelectAnimeFromCharacter={(title) => {
-            setActiveSection('recall');
-            setCurrentMode('story');
-            handleNewSearch(title, 'title');
-          }}
-        />
+        <div>
+          <div style={{ marginBottom: '1rem' }}>
+            <SearchBar
+              query={query}
+              onChangeQuery={(val) => setQuery(val)}
+              onSearch={() => {}}
+              onNewSearch={handleNewSearch}
+              hasActiveSearch={hasActiveSearch}
+              isLoading={isLoading}
+              searchMode={searchMode}
+              currentMode={currentMode}
+              onChangeSearchMode={handleChangeSearchMode}
+              onChangeUnifiedMode={handleUnifiedModeChange}
+            />
+          </div>
+          <CharacterFinder
+            onSelectAnimeFromCharacter={(title) => {
+              setActiveSection('recall');
+              setCurrentMode('story');
+              handleNewSearch(title, 'title');
+            }}
+          />
+        </div>
       )}
 
       {/* Mode View: Screenshot Search */}
       {activeSection === 'recall' && currentMode === 'screenshot' && (
-        <ScreenshotSearch
-          onSelectAnime={(title) => {
-            setActiveSection('recall');
-            setCurrentMode('story');
-            handleNewSearch(title, 'title');
-          }}
-        />
+        <div>
+          <div style={{ marginBottom: '1rem' }}>
+            <SearchBar
+              query={query}
+              onChangeQuery={(val) => setQuery(val)}
+              onSearch={() => {}}
+              onNewSearch={handleNewSearch}
+              hasActiveSearch={hasActiveSearch}
+              isLoading={isLoading}
+              searchMode={searchMode}
+              currentMode={currentMode}
+              onChangeSearchMode={handleChangeSearchMode}
+              onChangeUnifiedMode={handleUnifiedModeChange}
+            />
+          </div>
+          <ScreenshotSearch
+            onSelectAnime={(title) => {
+              setActiveSection('recall');
+              setCurrentMode('story');
+              handleNewSearch(title, 'title');
+            }}
+          />
+        </div>
       )}
 
       {/* Section View: Discover */}

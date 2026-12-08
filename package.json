@@ -14,10 +14,12 @@
     "test:live": "node scripts/run-live-tests.js"
   },
   "dependencies": {
+    "@react-three/fiber": "^8.18.0",
     "lucide-react": "^0.453.0",
     "next": "^14.2.15",
     "react": "^18.3.1",
-    "react-dom": "^18.3.1"
+    "react-dom": "^18.3.1",
+    "three": "^0.187.0"
   },
   "devDependencies": {
     "vercel": "^66.2.0"

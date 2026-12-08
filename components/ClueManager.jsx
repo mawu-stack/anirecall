@@ -1,5 +1,5 @@
 // components/ClueManager.jsx
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Tag, Plus, Check, HelpCircle, X, Edit2, SlidersHorizontal } from 'lucide-react';
 
 const CATEGORY_COLORS = {
@@ -13,7 +13,9 @@ const CATEGORY_COLORS = {
   platform: { label: 'Platform', color: '#2DD4BF' }
 };
 
-export default function ClueManager({ clues, onUpdateClues, onRefreshSearch, isLoading }) {
+export default function ClueManager({ clues, onUpdateClues, onApplyClues, onRefreshSearch, isLoading }) {
+  const [draftClues, setDraftClues] = useState(clues);
+  const [hasPendingChanges, setHasPendingChanges] = useState(false);
   const [editingId, setEditingId] = useState(null);
   const [editText, setEditText] = useState('');
   const [showAddForm, setShowAddForm] = useState(false);
@@ -21,8 +23,22 @@ export default function ClueManager({ clues, onUpdateClues, onRefreshSearch, isL
   const [newText, setNewText] = useState('');
   const [newConfidence, setNewConfidence] = useState('sure');
 
+  useEffect(() => {
+    setDraftClues(clues);
+    setHasPendingChanges(false);
+  }, [clues]);
+
+  const commitDraft = (next) => {
+    if (onApplyClues) {
+      setDraftClues(next);
+      setHasPendingChanges(true);
+    } else {
+      onUpdateClues?.(next);
+    }
+  };
+
   const toggleConfidence = (clueId) => {
-    const updated = clues.map(c => {
+    const updated = draftClues.map(c => {
       if (c.id === clueId) {
         return {
           ...c,
@@ -31,12 +47,12 @@ export default function ClueManager({ clues, onUpdateClues, onRefreshSearch, isL
       }
       return c;
     });
-    onUpdateClues(updated);
+    commitDraft(updated);
   };
 
   const removeClue = (clueId) => {
-    const updated = clues.filter(c => c.id !== clueId);
-    onUpdateClues(updated);
+    const updated = draftClues.filter(c => c.id !== clueId);
+    commitDraft(updated);
   };
 
   const startEditing = (clue) => {
@@ -48,13 +64,13 @@ export default function ClueManager({ clues, onUpdateClues, onRefreshSearch, isL
     if (!editText.trim()) {
       removeClue(clueId);
     } else {
-      const updated = clues.map(c => {
+      const updated = draftClues.map(c => {
         if (c.id === clueId) {
           return { ...c, text: editText.trim() };
         }
         return c;
       });
-      onUpdateClues(updated);
+      commitDraft(updated);
     }
     setEditingId(null);
   };
@@ -70,10 +86,12 @@ export default function ClueManager({ clues, onUpdateClues, onRefreshSearch, isL
       confidence: newConfidence
     };
 
-    onUpdateClues([...clues, newClue]);
+    commitDraft([...draftClues, newClue]);
     setNewText('');
     setShowAddForm(false);
   };
+
+  const displayedClues = onApplyClues ? draftClues : clues;
 
   return (
     <div className="panel" style={{ marginBottom: '1.5rem' }}>
@@ -86,11 +104,39 @@ export default function ClueManager({ clues, onUpdateClues, onRefreshSearch, isL
           alignItems: 'center',
           gap: '0.45rem'
         }}>
-          <SlidersHorizontal size={15} color="var(--accent-violet-light)" />
-          Extracted Memory Clues ({clues.length})
+          <SlidersHorizontal size={15} color="var(--accent-signal-light)" />
+          Memory Clues ({displayedClues.length})
         </h3>
 
-        <div style={{ display: 'flex', gap: '0.4rem' }}>
+        <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
+          {hasPendingChanges && onApplyClues && (
+            <>
+              <button
+                type="button"
+                data-testid="apply-clues-btn"
+                onClick={() => {
+                  onApplyClues(draftClues);
+                  setHasPendingChanges(false);
+                }}
+                disabled={isLoading}
+                className="btn btn-primary"
+                style={{ padding: '0.25rem 0.7rem', fontSize: '0.78rem' }}
+              >
+                <Check size={13} /> Apply Clues
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setDraftClues(clues);
+                  setHasPendingChanges(false);
+                }}
+                className="btn btn-ghost"
+                style={{ padding: '0.25rem 0.5rem', fontSize: '0.75rem' }}
+              >
+                Discard
+              </button>
+            </>
+          )}
           <button
             type="button"
             onClick={() => setShowAddForm(!showAddForm)}
@@ -198,13 +244,13 @@ export default function ClueManager({ clues, onUpdateClues, onRefreshSearch, isL
       )}
 
       {/* Empty State */}
-      {clues.length === 0 ? (
+      {displayedClues.length === 0 ? (
         <p style={{ fontSize: '0.84rem', color: 'var(--text-muted)', fontStyle: 'italic' }}>
           No clues extracted yet. Enter a description above or click "Add Clue" to specify what you recall.
         </p>
       ) : (
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
-          {clues.map((clue) => {
+          {displayedClues.map((clue) => {
             const catMeta = CATEGORY_COLORS[clue.category] || { label: clue.category, color: 'var(--accent-cyan)' };
             const isEditing = editingId === clue.id;
 
