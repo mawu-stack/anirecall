@@ -4,7 +4,7 @@
 // Explained recommendations (metadata similarity vs. community), and Related characters.
 
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { Music, Sparkles, Users, ExternalLink, Bookmark, Play, ChevronDown, ChevronRight, RefreshCw } from 'lucide-react';
+import { Music, Sparkles, Users, ExternalLink, Bookmark, Play, ChevronDown, ChevronLeft, ChevronRight, RefreshCw } from 'lucide-react';
 import { LOCAL_POSTER_FALLBACK, handleImageFallback } from '../lib/image-fallback';
 import { normalizeAnswerText } from '../lib/game-security';
 import { parseThemeEntry, buildThemeSearchQuery } from '../lib/external-resources';
@@ -412,7 +412,7 @@ export default function ExploreThisAnime({
                           )}
                           {onPlayFromAnime && (
                             <button type="button" onClick={() => onPlayFromAnime(rec)} className="btn btn-primary" style={{ fontSize: '0.72rem', padding: '0.25rem 0.5rem' }}>
-                              <Play size={11} /> Play
+                              <Play size={11} /> Challenge
                             </button>
                           )}
                           {onOpenAnimeDetails && (
@@ -478,33 +478,71 @@ export default function ExploreThisAnime({
                     </div>
                   )}
 
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(96px, 1fr))', gap: '0.45rem' }}>
-                    {characters.map((ch, idx) => (
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.45rem', gap: '0.5rem' }}>
+                    <span className="archive-index" style={{ color: 'var(--text-muted)' }}>
+                      {String(selectedCharIdx + 1).padStart(2, '0')} / {String(characters.length).padStart(2, '0')} • Curved Cast Lineup
+                    </span>
+                    <div className="pill-row">
                       <button
                         type="button"
-                        key={ch.id || idx}
-                        aria-pressed={idx === selectedCharIdx}
-                        onClick={() => setSelectedCharIdx(idx)}
-                        style={{
-                          background: idx === selectedCharIdx ? 'rgba(255, 90, 31, 0.14)' : 'var(--bg-card)',
-                          borderRadius: 'var(--radius-sm)',
-                          padding: '0.35rem',
-                          border: idx === selectedCharIdx ? '1px solid var(--accent-signal)' : '1px solid var(--border-subtle)',
-                          textAlign: 'center',
-                          cursor: 'pointer'
-                        }}
+                        data-testid="cast-prev-btn"
+                        onClick={() => setSelectedCharIdx(i => (i - 1 + characters.length) % characters.length)}
+                        className="btn btn-secondary"
+                        style={{ padding: '0.2rem 0.5rem', fontSize: '0.72rem' }}
+                        aria-label="Previous character"
                       >
-                        <img
-                          src={ch.imageUrl || LOCAL_POSTER_FALLBACK}
-                          alt={ch.name}
-                          loading="lazy"
-                          onError={handleImageFallback}
-                          style={{ width: '100%', height: '82px', objectFit: 'cover', borderRadius: '4px', marginBottom: '0.25rem' }}
-                        />
-                        <div style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--text-primary)' }}>{ch.name}</div>
-                        <div style={{ fontSize: '0.65rem', color: 'var(--accent-cyan)' }}>{ch.role || 'Character'}</div>
+                        <ChevronLeft size={13} /> Prev
                       </button>
-                    ))}
+                      <button
+                        type="button"
+                        data-testid="cast-next-btn"
+                        onClick={() => setSelectedCharIdx(i => (i + 1) % characters.length)}
+                        className="btn btn-secondary"
+                        style={{ padding: '0.2rem 0.5rem', fontSize: '0.72rem' }}
+                        aria-label="Next character"
+                      >
+                        Next <ChevronRight size={13} />
+                      </button>
+                    </div>
+                  </div>
+
+                  <div style={{ display: 'flex', gap: '0.65rem', overflowX: 'auto', padding: '0.35rem 0.2rem 0.5rem', scrollSnapType: 'x proximity', perspective: '750px' }}>
+                    {characters.map((ch, idx) => {
+                      const offset = idx - selectedCharIdx;
+                      const isSel = idx === selectedCharIdx;
+                      const rotateY = Math.max(-18, Math.min(18, offset * -7));
+                      const scale = isSel ? 1.04 : 0.92;
+                      return (
+                        <button
+                          type="button"
+                          key={ch.id || idx}
+                          aria-pressed={isSel}
+                          onClick={() => setSelectedCharIdx(idx)}
+                          style={{
+                            flex: '0 0 104px',
+                            scrollSnapAlign: 'center',
+                            background: isSel ? 'rgba(255, 90, 31, 0.16)' : 'var(--bg-card)',
+                            borderRadius: '10px',
+                            padding: '0.4rem',
+                            border: isSel ? '1px solid var(--accent-signal)' : '1px solid var(--border-subtle)',
+                            textAlign: 'center',
+                            cursor: 'pointer',
+                            transform: `perspective(700px) rotateY(${rotateY}deg) scale(${scale})`,
+                            transition: 'transform 0.28s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.2s ease'
+                          }}
+                        >
+                          <img
+                            src={ch.imageUrl || LOCAL_POSTER_FALLBACK}
+                            alt={ch.name}
+                            loading="lazy"
+                            onError={handleImageFallback}
+                            style={{ width: '100%', height: '92px', objectFit: 'cover', borderRadius: '6px', marginBottom: '0.28rem' }}
+                          />
+                          <div style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--text-primary)', lineHeight: 1.2 }}>{ch.name}</div>
+                          <div style={{ fontSize: '0.64rem', color: 'var(--accent-cyan)', marginTop: '0.1rem' }}>{ch.role || 'Character'}</div>
+                        </button>
+                      );
+                    })}
                   </div>
                 </section>
                 );

@@ -2,6 +2,7 @@
 import React, { useEffect, useState, useRef } from 'react';
 import { LOCAL_POSTER_FALLBACK, handleImageFallback } from '../lib/image-fallback';
 import ExploreThisAnime from './ExploreThisAnime';
+import { deriveArtworkAccent } from '../lib/artwork-accent';
 import {
   X,
   Check,
@@ -139,17 +140,18 @@ export default function DetailDrawer({
           animation: 'slideInRight 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards'
         }}
       >
-        {/* Hero Header with Banner Artwork */}
-        <div style={{ position: 'relative', minHeight: '190px', width: '100%', overflow: 'hidden' }}>
+        {/* Hero Header with Layered Artwork Backdrop */}
+        <div style={{ position: 'relative', minHeight: '240px', width: '100%', overflow: 'hidden', background: '#07090F' }}>
           {bannerBg && (
             <img
               src={bannerBg}
               alt=""
               style={{
                 width: '100%',
-                height: '190px',
+                height: '240px',
                 objectFit: 'cover',
-                filter: 'brightness(0.4) blur(1px)'
+                filter: 'brightness(0.45) blur(3px)',
+                transform: 'scale(1.04)'
               }}
             />
           )}
@@ -158,7 +160,7 @@ export default function DetailDrawer({
             style={{
               position: 'absolute',
               inset: 0,
-              background: 'linear-gradient(to top, var(--bg-card) 5%, rgba(19, 27, 46, 0.6) 60%, transparent 100%)'
+              background: `radial-gradient(circle at 80% 25%, ${deriveArtworkAccent(anime).soft}, transparent 55%), linear-gradient(to top, var(--bg-card) 4%, rgba(11, 15, 25, 0.58) 60%, transparent 100%)`
             }}
           />
 
@@ -171,9 +173,9 @@ export default function DetailDrawer({
               position: 'absolute',
               top: '1rem',
               right: '1rem',
-              background: 'rgba(11, 15, 25, 0.7)',
+              background: 'rgba(11, 15, 25, 0.72)',
               borderRadius: 'var(--radius-full)',
-              padding: '0.4rem',
+              padding: '0.45rem',
               color: 'var(--text-primary)',
               zIndex: 10
             }}
@@ -186,11 +188,11 @@ export default function DetailDrawer({
           <div
             style={{
               position: 'absolute',
-              bottom: '1rem',
-              left: '1.25rem',
-              right: '1.25rem',
+              bottom: '1.15rem',
+              left: '1.35rem',
+              right: '1.35rem',
               display: 'flex',
-              gap: '1rem',
+              gap: '1.1rem',
               alignItems: 'flex-end'
             }}
           >
@@ -199,12 +201,12 @@ export default function DetailDrawer({
               onError={handleImageFallback}
               alt={anime.title}
               style={{
-                width: '95px',
-                height: '135px',
+                width: '112px',
+                height: '162px',
                 objectFit: 'cover',
-                borderRadius: 'var(--radius-md)',
-                border: '2px solid var(--border-subtle)',
-                boxShadow: 'var(--shadow-subtle)',
+                borderRadius: '10px',
+                border: '1px solid rgba(245, 241, 234, 0.18)',
+                boxShadow: '0 18px 42px rgba(0, 0, 0, 0.75)',
                 flexShrink: 0
               }}
             />
@@ -220,14 +222,15 @@ export default function DetailDrawer({
                 }`}
                 style={{ marginBottom: '0.35rem', display: 'inline-block' }}
               >
-                {anime.matchTier || 'Possible match'}
+                {anime.matchTier || 'Archive Dossier'}
               </span>
 
               <h2
                 id="drawer-title"
+                className="editorial-title"
                 style={{
-                  fontSize: '1.35rem',
-                  fontWeight: 800,
+                  fontSize: 'clamp(1.6rem, 2.8vw, 2.15rem)',
+                  lineHeight: 1.05,
                   color: 'var(--text-primary)',
                   lineHeight: 1.25,
                   margin: '0.2rem 0'

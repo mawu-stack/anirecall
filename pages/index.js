@@ -19,6 +19,7 @@ import AgentActivity from '../components/AgentActivity';
 import DiscoverHub from '../components/DiscoverHub';
 import FragmentToFocus from '../components/FragmentToFocus';
 import Footer from '../components/Footer';
+import { deriveArtworkAccent } from '../lib/artwork-accent';
 import {
   EMPTY_COLLECTION,
   loadCollectionFromStorage,
@@ -499,7 +500,14 @@ export default function Home() {
       {activeSection === 'recall' && currentMode === 'story' && (
         <main>
           {!hasActiveSearch && !isLoading ? (
-            <section className="recall-hero-grid" aria-label="Memory Recovery">
+            <section
+              className="recall-hero-grid"
+              aria-label="Memory Recovery"
+              style={{
+                backgroundImage: `radial-gradient(circle at 72% 45%, ${deriveArtworkAccent(selectedExample).soft}, transparent 54%)`,
+                transition: 'background-image 0.5s ease'
+              }}
+            >
               {/* LEFT: Expressive Editorial Headline, Supporting Copy, Compact Search */}
               <div className="recall-hero-copy">
                 <span className="archive-index" style={{ color: 'var(--accent-orange-bright)', fontWeight: 700 }}>
@@ -809,6 +817,10 @@ export default function Home() {
           onPlayAnime={handlePlayFromAnime}
           onSaveToLater={handleSaveToLater}
           onAddToAnimeIKnow={handleAddToAnimeIKnow}
+          onAddToChallengePool={(anime) => {
+            setChallengeSelectedAnime(prev => [...(prev || []).filter(x => x.title !== anime.title), anime]);
+          }}
+          reducedMotion={reducedMotion}
           animeIKnowUids={(collection.animeIKnow || []).map(x => getAnimeUid(x.anime))}
           savedForLaterUids={(collection.savedForLater || []).map(x => getAnimeUid(x.anime))}
         />

@@ -1908,6 +1908,99 @@ async function runUnitTests() {
     assert(false, `Test 50 failed with error: ${err.message}`);
   }
 
+  console.log('\n-----------------------------------------------------');
+  console.log('Test 51: Allowlisted Cover Endpoint URL Validation');
+  try {
+    const { isAllowedCoverUrl } = await import('../pages/api/anime/cover.js');
+    assert(isAllowedCoverUrl('https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx16498-buvcRTBx4NSm.jpg') === true, 'Permits AniList CDN cover path');
+    assert(isAllowedCoverUrl('https://cdn.myanimelist.net/images/anime/4/19644.jpg') === true, 'Permits MAL CDN cover path');
+    assert(isAllowedCoverUrl('http://s4.anilist.co/file/anilistcdn/x.jpg') === false, 'Rejects non-HTTPS URL');
+    assert(isAllowedCoverUrl('https://evil.example.com/file/anilistcdn/x.jpg') === false, 'Rejects non-allowlisted host');
+    assert(isAllowedCoverUrl('https://127.0.0.1/images/x.jpg') === false, 'Rejects localhost/IP URL');
+    assert(isAllowedCoverUrl('https://s4.anilist.co/other/x.jpg') === false, 'Rejects non-cover path on AniList host');
+    assert(isAllowedCoverUrl('https://user:pass@s4.anilist.co/file/anilistcdn/x.jpg') === false, 'Rejects embedded credentials');
+    assert(isAllowedCoverUrl('https://s4.anilist.co:8443/file/anilistcdn/x.jpg') === false, 'Rejects unexpected port');
+  } catch (err) {
+    assert(false, `Test 51 failed with error: ${err.message}`);
+  }
+
+  console.log('\n-----------------------------------------------------');
+  console.log('Test 52: Cover Endpoint Streaming, Redirect, MIME & Timeout Hardening');
+  try {
+    const { fetchVerifiedCoverAsset } = await import('../pages/api/anime/cover.js');
+    const validUrl = 'https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx16498-buvcRTBx4NSm.jpg';
+
+    // 52a: Blocks 302 redirect
+    const redirRes = await fetchVerifiedCoverAsset(validUrl, {
+      fetchImpl: async () => ({ ok: false, status: 302, headers: { get: () => '' } })
+    });
+    assert(!redirRes.ok && redirRes.status === 502, `Rejects 3xx redirect (Got: ${redirRes.status})`);
+
+    // 52b: Rejects SVG & HTML MIME types
+    const svgRes = await fetchVerifiedCoverAsset(validUrl, {
+      fetchImpl: async () => ({ ok: true, status: 200, headers: { get: (h) => h === 'content-type' ? 'image/svg+xml' : '' }, arrayBuffer: async () => new ArrayBuffer(8) })
+    });
+    assert(!svgRes.ok && svgRes.status === 415, `Rejects image/svg+xml (Got: ${svgRes.status})`);
+
+    const htmlRes = await fetchVerifiedCoverAsset(validUrl, {
+      fetchImpl: async () => ({ ok: true, status: 200, headers: { get: (h) => h === 'content-type' ? 'text/html' : '' }, arrayBuffer: async () => new ArrayBuffer(8) })
+    });
+    assert(!htmlRes.ok && htmlRes.status === 415, `Rejects text/html (Got: ${htmlRes.status})`);
+
+    // 52c: Enforces streaming size limit without Content-Length
+    const bigStreamRes = await fetchVerifiedCoverAsset(validUrl, {
+      maxBytes: 100,
+      fetchImpl: async () => ({
+        ok: true,
+        status: 200,
+        headers: { get: (h) => h === 'content-type' ? 'image/jpeg' : '' },
+        body: new ReadableStream({
+          start(controller) {
+            controller.enqueue(new Uint8Array(60));
+            controller.enqueue(new Uint8Array(60));
+            controller.close();
+          }
+        })
+      })
+    });
+    assert(!bigStreamRes.ok && bigStreamRes.status === 413, `Rejects chunked oversized body without Content-Length (Got: ${bigStreamRes.status})`);
+
+    // 52d: Timeout covers streaming body read
+    const slowBodyRes = await fetchVerifiedCoverAsset(validUrl, {
+      timeoutMs: 40,
+      fetchImpl: async (_u, opts) => ({
+        ok: true,
+        status: 200,
+        headers: { get: (h) => h === 'content-type' ? 'image/png' : '' },
+        body: new ReadableStream({
+          pull() {
+            return new Promise((_, reject) => {
+              opts.signal.addEventListener('abort', () => {
+                const err = new Error('Aborted');
+                err.name = 'AbortError';
+                reject(err);
+              });
+            });
+          }
+        })
+      })
+    });
+    assert(!slowBodyRes.ok && slowBodyRes.status === 504, `Times out slow streaming body (Got: ${slowBodyRes.status})`);
+
+    // 52e: Valid raster image passes cleanly
+    const okRes = await fetchVerifiedCoverAsset(validUrl, {
+      fetchImpl: async () => ({
+        ok: true,
+        status: 200,
+        headers: { get: (h) => h === 'content-type' ? 'image/webp; charset=utf-8' : '' },
+        arrayBuffer: async () => Uint8Array.from([1, 2, 3, 4]).buffer
+      })
+    });
+    assert(okRes.ok && okRes.status === 200 && okRes.contentType === 'image/webp' && okRes.buffer.byteLength === 4, 'Valid raster image passes cleanly');
+  } catch (err) {
+    assert(false, `Test 52 failed with error: ${err.message}`);
+  }
+
   if (capturedRevisionTrace) {
     console.log('\n--- SAMPLE SANITIZED MOCKED REVISION TRACE ---');
     console.log(JSON.stringify(capturedRevisionTrace, null, 2));

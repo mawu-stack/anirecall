@@ -98,13 +98,13 @@ export default function SavedHistory({
     .map(item => item.anime);
 
   return (
-    <div className="fade-in" style={{ maxWidth: '1120px', margin: '0 auto' }}>
-      <div className="archive-panel" style={{ marginBottom: '1.5rem' }}>
-        <div className="section-header" style={{ marginBottom: '0.85rem' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-            <BookmarkCheck size={22} color="var(--accent-signal-light)" />
-            <h2 style={{ fontSize: '1.35rem', fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>
-              My Collection
+    <div className="fade-in" style={{ maxWidth: '1180px', margin: '0 auto' }}>
+      <div style={{ marginBottom: '1.5rem' }}>
+        <div className="section-header" style={{ marginBottom: '1rem', alignItems: 'flex-end' }}>
+          <div>
+            <span className="archive-index">04 // Personal Archive</span>
+            <h2 className="editorial-title" style={{ fontSize: 'clamp(2.05rem, 3.8vw, 3rem)', lineHeight: 1.02, color: 'var(--text-primary)', margin: '0.2rem 0 0' }}>
+              My Collection Shelf
             </h2>
           </div>
 
@@ -215,19 +215,40 @@ export default function SavedHistory({
               style={{ width: '170px', padding: '0.28rem 0.6rem', fontSize: '0.76rem' }}
             />
             {selectedAnimeObjects.length > 0 && onPlayAnimePool && (
-              <button
-                type="button"
-                data-testid="build-pool-selected-btn"
-                onClick={() => onPlayAnimePool(selectedAnimeObjects)}
-                className="btn btn-primary"
-                style={{ fontSize: '0.76rem', padding: '0.3rem 0.7rem' }}
-              >
-                <Play size={12} /> Build Challenge Pool from Selected ({selectedAnimeObjects.length})
-              </button>
+              <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+                <div data-testid="collection-challenge-stack" style={{ display: 'inline-flex', alignItems: 'center' }} aria-label={`Challenge stack of ${selectedAnimeObjects.length} titles`}>
+                  {selectedAnimeObjects.slice(0, 4).map((a, idx) => (
+                    <img
+                      key={a.uid || a.title || idx}
+                      src={a.posterUrl || LOCAL_POSTER_FALLBACK}
+                      alt=""
+                      onError={handleImageFallback}
+                      style={{
+                        width: '24px',
+                        height: '34px',
+                        objectFit: 'cover',
+                        borderRadius: '4px',
+                        border: '1px solid var(--accent-signal)',
+                        marginLeft: idx === 0 ? 0 : '-8px',
+                        boxShadow: '0 4px 10px rgba(0,0,0,0.6)'
+                      }}
+                    />
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  data-testid="build-pool-selected-btn"
+                  onClick={() => onPlayAnimePool(selectedAnimeObjects)}
+                  className="btn btn-primary"
+                  style={{ fontSize: '0.76rem', padding: '0.3rem 0.7rem' }}
+                >
+                  <Play size={12} /> Build Challenge Pool from Selected ({selectedAnimeObjects.length})
+                </button>
+              </div>
             )}
             {activeTab === 'animeIKnow' && animeIKnow.length > 0 && onPlayAnimePool && (
               <button type="button" onClick={() => onPlayAnimePool(animeIKnow.map(item => item.anime))} className="btn btn-secondary" style={{ fontSize: '0.76rem', padding: '0.3rem 0.7rem' }}>
-                <Play size={12} /> Play Anime I Know ({animeIKnow.length})
+                <Play size={12} /> Challenge Known Anime ({animeIKnow.length})
               </button>
             )}
             {activeTab === 'missedQuestions' && missedQuestions.length > 0 && onPracticeMissed && (
@@ -265,57 +286,50 @@ export default function SavedHistory({
             ))}
           </div>
         ) : viewMode === 'gallery' ? (
-          <div className="poster-grid">
+          <div className="shelf-grid">
             {currentItems.map(item => {
               const isSelected = selectedIds.includes(item.id);
               return (
                 <article
                   key={item.id}
-                  className="panel card-interactive"
-                  style={{
-                    padding: '0.7rem',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: '0.45rem',
-                    borderColor: isSelected ? 'var(--accent-signal)' : undefined
-                  }}
+                  className={`shelf-card ${isSelected ? 'selected' : ''}`}
                 >
                   <button
                     type="button"
                     onClick={() => setActiveDrawerAnime(item.anime)}
                     style={{ border: 'none', padding: 0, background: 'transparent', cursor: 'pointer' }}
                   >
-                    <div className="poster-frame">
+                    <div className="shelf-cover-wrap" style={{ boxShadow: isSelected ? '0 0 0 2px var(--accent-signal), 0 16px 36px rgba(0,0,0,0.72)' : undefined }}>
                       <img src={item.anime?.posterUrl || LOCAL_POSTER_FALLBACK} alt={item.anime?.title} onError={handleImageFallback} />
                     </div>
                   </button>
                   <div style={{ flex: 1 }}>
-                    <h3 style={{ fontSize: '0.9rem', fontWeight: 700, color: 'var(--text-primary)', margin: '0 0 0.15rem' }}>{item.anime?.title}</h3>
+                    <h3 style={{ fontSize: '0.94rem', fontWeight: 700, color: 'var(--text-primary)', margin: '0 0 0.15rem', lineHeight: 1.28 }}>{item.anime?.title}</h3>
                     <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
                       {item.anime?.format || 'TV'}{item.anime?.year ? ` • ${item.anime.year}` : ''}
                     </div>
                   </div>
-                  <div style={{ display: 'flex', gap: '0.3rem', flexWrap: 'wrap' }}>
+                  <div style={{ display: 'flex', gap: '0.3rem', flexWrap: 'wrap', alignItems: 'center' }}>
                     <button
                       type="button"
                       aria-pressed={isSelected}
                       onClick={() => toggleSelect(item.id)}
-                      className="btn btn-secondary"
-                      style={{ fontSize: '0.71rem', padding: '0.25rem 0.45rem' }}
+                      className="btn btn-ghost"
+                      style={{ fontSize: '0.71rem', padding: '0.25rem 0.42rem' }}
                       aria-label={`Select ${item.anime?.title} for challenge pool`}
                     >
-                      {isSelected ? <CheckSquare size={12} color="var(--accent-signal-light)" /> : <Square size={12} />}
+                      {isSelected ? <CheckSquare size={13} color="var(--accent-signal-light)" /> : <Square size={13} />}
                     </button>
                     {onPlayAnimePool && (
-                      <button type="button" onClick={() => onPlayAnimePool([item.anime])} className="btn btn-primary" style={{ fontSize: '0.71rem', padding: '0.25rem 0.48rem', flex: 1 }}>
-                        <Play size={11} /> Play
+                      <button type="button" onClick={() => onPlayAnimePool([item.anime])} className="btn btn-primary" style={{ fontSize: '0.71rem', padding: '0.25rem 0.55rem', flex: 1 }}>
+                        <Play size={11} /> Challenge
                       </button>
                     )}
-                    <button type="button" onClick={() => setActiveDrawerAnime(item.anime)} className="btn btn-secondary" style={{ fontSize: '0.71rem', padding: '0.25rem 0.45rem' }} aria-label={`Details for ${item.anime?.title}`}>
-                      <Info size={12} />
+                    <button type="button" onClick={() => setActiveDrawerAnime(item.anime)} className="btn btn-ghost" style={{ fontSize: '0.71rem', padding: '0.25rem 0.4rem' }} aria-label={`Details for ${item.anime?.title}`}>
+                      <Info size={13} />
                     </button>
-                    <button type="button" onClick={() => handleRemoveWithUndo(activeTab, item)} className="btn btn-ghost" style={{ fontSize: '0.71rem', padding: '0.25rem 0.42rem', color: 'var(--danger-text)' }} aria-label={`Remove ${item.anime?.title}`}>
-                      <Trash2 size={12} />
+                    <button type="button" onClick={() => handleRemoveWithUndo(activeTab, item)} className="btn btn-ghost" style={{ fontSize: '0.71rem', padding: '0.25rem 0.4rem', color: 'var(--danger-text)' }} aria-label={`Remove ${item.anime?.title}`}>
+                      <Trash2 size={13} />
                     </button>
                   </div>
                 </article>

@@ -664,66 +664,159 @@ export default function MysteryMode({
   }
 
   // =========================================================
-  // PHASE 1: CHALLENGE SETUP (NO AUTO-ROUND GENERATION)
+  // PHASE 1: CHALLENGE SETUP (GAME-LIKE MODE STAGE)
   // =========================================================
   if (phase === 'setup') {
+    const MODE_GRADIENTS = [
+      'radial-gradient(circle at 85% 15%, rgba(255, 90, 31, 0.28), transparent 60%)',
+      'radial-gradient(circle at 85% 15%, rgba(167, 139, 250, 0.28), transparent 60%)',
+      'radial-gradient(circle at 85% 15%, rgba(56, 189, 248, 0.24), transparent 60%)',
+      'radial-gradient(circle at 85% 15%, rgba(52, 211, 153, 0.24), transparent 60%)'
+    ];
     return (
-      <div className="fade-in" style={{ maxWidth: '860px', margin: '0 auto' }}>
-        <div className="panel">
-          <div className="section-header" style={{ marginBottom: '0.9rem' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-              <HelpCircle size={22} color="var(--accent-cyan)" />
-              <h2 style={{ fontSize: '1.3rem', fontWeight: 800, margin: 0 }}>Challenge Setup</h2>
-            </div>
-            <span className="badge badge-demo">Personal Best: {personalBest} pts</span>
+      <div className="fade-in" style={{ maxWidth: '1080px', margin: '0 auto' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', flexWrap: 'wrap', gap: '1rem', marginBottom: '1.5rem' }}>
+          <div>
+            <span className="archive-index">03 // Challenge Arena</span>
+            <h2 className="editorial-title" style={{ fontSize: 'clamp(2.1rem, 4vw, 3.2rem)', lineHeight: 1.02, margin: '0.25rem 0 0.35rem', color: 'var(--text-primary)' }}>
+              Choose Your Trial
+            </h2>
+            <p style={{ fontSize: '0.88rem', color: 'var(--text-secondary)', margin: 0, maxWidth: '56ch' }}>
+              Select a game mode, tune your anime pool, and enter the sealed-identity arena. Scores use browser-local tracking.
+            </p>
           </div>
-
-          <div className="notice-banner" style={{ marginBottom: '1rem' }}>
-            Choose your game type, anime pool, and session length, then press <strong>Start Challenge</strong>. Scores use casual browser-local tracking (replayable across serverless instances).
-          </div>
-
-          {/* 1. Game Type */}
-          <div style={{ marginBottom: '1rem' }}>
-            <div style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', marginBottom: '0.45rem' }}>
-              1. Game Type
+          <div style={{ textAlign: 'right' }}>
+            <div className="archive-index" style={{ color: 'var(--text-muted)' }}>Personal Best</div>
+            <div style={{ fontFamily: 'var(--font-mono)', fontSize: '1.35rem', fontWeight: 700, color: 'var(--accent-signal-light)' }}>
+              {personalBest} pts
             </div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(175px, 1fr))', gap: '0.55rem' }}>
-              {MODE_OPTIONS.map((opt, idx) => {
-                const Icon = opt.icon;
-                const active = challengeMode === opt.id;
-                return (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    data-testid={`challenge-mode-${opt.id}`}
-                    onClick={() => {
-                      setChallengeMode(opt.id);
-                      setSingleAnimePrompt(null);
-                    }}
+          </div>
+        </div>
+
+        {/* 1. Large Illustrated Mode Cards with Layered Depth & Pointer Tilt */}
+        <div style={{ marginBottom: '1.5rem' }}>
+          <div className="archive-index" style={{ color: 'var(--text-muted)', marginBottom: '0.6rem' }}>
+            1. Select Mode
+          </div>
+          <div className="challenge-mode-grid">
+            {MODE_OPTIONS.map((opt, idx) => {
+              const Icon = opt.icon;
+              const active = challengeMode === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  data-testid={`challenge-mode-${opt.id}`}
+                  aria-pressed={active}
+                  onClick={() => {
+                    setChallengeMode(opt.id);
+                    setSingleAnimePrompt(null);
+                  }}
+                  onPointerMove={(e) => {
+                    const rect = e.currentTarget.getBoundingClientRect();
+                    const rx = ((e.clientY - rect.top) / rect.height - 0.5) * -8;
+                    const ry = ((e.clientX - rect.left) / rect.width - 0.5) * 10;
+                    e.currentTarget.style.setProperty('--rx', `${rx.toFixed(2)}deg`);
+                    e.currentTarget.style.setProperty('--ry', `${ry.toFixed(2)}deg`);
+                  }}
+                  onPointerLeave={(e) => {
+                    e.currentTarget.style.setProperty('--rx', '0deg');
+                    e.currentTarget.style.setProperty('--ry', '0deg');
+                  }}
+                  className={`challenge-mode-card ${active ? 'active' : ''}`}
+                  style={{
+                    backgroundImage: `${MODE_GRADIENTS[idx % MODE_GRADIENTS.length]}, linear-gradient(180deg, rgba(20, 25, 38, 0.92), rgba(10, 13, 20, 0.98))`,
+                    transform: active
+                      ? 'perspective(700px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) translateY(-6px) scale(1.02)'
+                      : 'perspective(700px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg))'
+                  }}
+                >
+                  {/* Original Layered Mode Illustration (answer-safe) */}
+                  <svg
+                    aria-hidden="true"
+                    viewBox="0 0 180 120"
                     style={{
-                      textAlign: 'left', padding: '0.7rem 0.85rem', borderRadius: 'var(--radius-md)',
-                      border: active ? '1px solid var(--accent-signal)' : '1px solid var(--border-subtle)',
-                      background: active ? 'rgba(255, 90, 31, 0.1)' : 'var(--bg-input)',
-                      color: 'var(--text-primary)', cursor: 'pointer'
+                      position: 'absolute',
+                      top: '6px',
+                      right: '6px',
+                      width: '132px',
+                      height: '88px',
+                      opacity: active ? 0.42 : 0.22,
+                      pointerEvents: 'none',
+                      transition: 'opacity 0.25s ease, transform 0.3s ease',
+                      transform: active ? 'translateZ(18px) scale(1.06)' : 'none'
                     }}
                   >
-                    <div className="archive-index" style={{ fontSize: '0.62rem', marginBottom: '0.2rem' }}>
+                    {opt.id === 'guess_anime' && (
+                      <>
+                        <rect x="26" y="14" width="94" height="68" rx="6" fill="none" stroke="#FF5A1F" strokeWidth="2.5" />
+                        <rect x="44" y="26" width="94" height="68" rx="6" fill="rgba(255,90,31,0.16)" stroke="#F5F1EA" strokeWidth="1.5" />
+                        <circle cx="91" cy="60" r="14" fill="none" stroke="#FF7847" strokeWidth="2" />
+                        <polygon points="87,53 99,60 87,67" fill="#FF7847" />
+                      </>
+                    )}
+                    {opt.id === 'guess_character' && (
+                      <>
+                        <circle cx="105" cy="40" r="22" fill="rgba(167,139,250,0.22)" stroke="#A78BFA" strokeWidth="2" />
+                        <path d="M68 104 C72 74, 138 74, 142 104 Z" fill="rgba(167,139,250,0.18)" stroke="#F5F1EA" strokeWidth="1.5" />
+                        <path d="M40 28 L155 18" stroke="#A78BFA" strokeWidth="1.5" strokeDasharray="4 4" />
+                      </>
+                    )}
+                    {opt.id === 'deep_cut' && (
+                      <>
+                        <rect x="38" y="20" width="96" height="72" rx="4" fill="rgba(56,189,248,0.12)" stroke="#38BDF8" strokeWidth="1.8" />
+                        <circle cx="108" cy="56" r="24" fill="none" stroke="#38BDF8" strokeWidth="2" />
+                        <circle cx="108" cy="56" r="10" fill="none" stroke="#F5F1EA" strokeWidth="1.5" />
+                        <line x1="126" y1="74" x2="148" y2="96" stroke="#38BDF8" strokeWidth="3" strokeLinecap="round" />
+                      </>
+                    )}
+                    {opt.id === 'mixed' && (
+                      <>
+                        <polygon points="95,12 145,56 95,100 45,56" fill="rgba(52,211,153,0.16)" stroke="#34D399" strokeWidth="2" />
+                        <rect x="65" y="30" width="60" height="52" rx="6" fill="rgba(255,90,31,0.14)" stroke="#F5F1EA" strokeWidth="1.5" />
+                      </>
+                    )}
+                  </svg>
+
+                  <span
+                    aria-hidden="true"
+                    style={{
+                      position: 'absolute',
+                      top: '0.65rem',
+                      right: '0.9rem',
+                      fontFamily: 'var(--font-mono)',
+                      fontSize: '1.6rem',
+                      fontWeight: 800,
+                      lineHeight: 1,
+                      color: active ? 'rgba(255, 90, 31, 0.42)' : 'rgba(245, 241, 234, 0.12)'
+                    }}
+                  >
+                    0{idx + 1}
+                  </span>
+                  <div style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: '36px', height: '36px', borderRadius: '10px', background: active ? 'rgba(255, 90, 31, 0.18)' : 'rgba(245, 241, 234, 0.06)', marginBottom: 'auto' }}>
+                    <Icon size={18} color={active ? 'var(--accent-signal-light)' : 'var(--text-secondary)'} />
+                  </div>
+                  <div style={{ marginTop: '1.1rem', position: 'relative', zIndex: 2 }}>
+                    <div className="archive-index" style={{ fontSize: '0.62rem', color: active ? 'var(--accent-signal-light)' : 'var(--text-muted)', marginBottom: '0.2rem' }}>
                       CASE 0{idx + 1}
                     </div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontWeight: 700, fontSize: '0.84rem' }}>
-                      <Icon size={14} color={active ? 'var(--accent-signal-light)' : 'var(--text-muted)'} />
+                    <div style={{ fontWeight: 700, fontSize: '1.02rem', color: 'var(--text-primary)' }}>
                       {opt.label}
                     </div>
-                    <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginTop: '0.2rem' }}>{opt.desc}</div>
-                  </button>
-                );
-              })}
-            </div>
+                    <div style={{ fontSize: '0.76rem', color: 'var(--text-secondary)', marginTop: '0.25rem', lineHeight: 1.35 }}>
+                      {opt.desc}
+                    </div>
+                  </div>
+                </button>
+              );
+            })}
           </div>
+        </div>
 
-          {/* 2. Anime Pool */}
-          <div className="surface-subcard" style={{ marginBottom: '1rem' }}>
-            <div style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', marginBottom: '0.5rem' }}>
+        {/* 2. Concise Pool & Settings Strip */}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '1.1rem', padding: '1.25rem 0', borderTop: '1px solid var(--border-subtle)', borderBottom: '1px solid var(--border-subtle)', marginBottom: '1.25rem' }}>
+          <div>
+            <div className="archive-index" style={{ color: 'var(--text-muted)', marginBottom: '0.5rem' }}>
               2. Anime Pool
             </div>
             <div className="pill-row">
@@ -928,6 +1021,8 @@ export default function MysteryMode({
             </div>
           )}
 
+          </div>
+
           {/* Primary Start Action */}
           <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
             <button
@@ -936,13 +1031,12 @@ export default function MysteryMode({
               disabled={poolSource === 'custom' && customAnimeList.length === 0}
               onClick={() => startNewRound(challengeMode, difficulty, roundType, spoilerOptIn, { resetSession: true })}
               className="btn btn-primary"
-              style={{ padding: '0.65rem 1.4rem', fontSize: '0.94rem', fontWeight: 700 }}
+              style={{ padding: '0.75rem 1.85rem', fontSize: '0.98rem', fontWeight: 700, borderRadius: '999px' }}
             >
-              <Play size={15} />
+              <Play size={16} />
               Start Challenge
             </button>
           </div>
-        </div>
       </div>
     );
   }
@@ -951,8 +1045,8 @@ export default function MysteryMode({
   // PHASE 2: ACTIVE GAMEPLAY (SEALED IDENTITY ARENA)
   // =========================================================
   return (
-    <div className="fade-in" data-testid="challenge-arena" style={{ maxWidth: '920px', margin: '0 auto' }}>
-      <div className="archive-panel halftone-band">
+    <div className="fade-in" data-testid="challenge-arena" style={{ maxWidth: '960px', margin: '0 auto' }}>
+      <div className="arena-stage">
         {/* Compact Gameplay Status Bar */}
         <div className="section-header" style={{ marginBottom: '1rem', paddingBottom: '0.85rem', borderBottom: '1px solid var(--border-subtle)' }}>
           <div className="pill-row">
@@ -1193,7 +1287,7 @@ export default function MysteryMode({
 
             {/* Solved / Revealed Card: A) Answer & Score Breakdown, B) Primary Next Round, C) Optional ExploreThisAnime */}
             {(isSolved || isRevealed) && answerSummary && (
-              <div data-testid="challenge-answer-reveal" className="surface-subcard fade-in" style={{ borderColor: isSolved ? 'var(--success-border)' : 'var(--border-subtle)', marginTop: '0.5rem' }}>
+              <div data-testid="challenge-answer-reveal" className="surface-subcard arena-reveal-burst" style={{ borderColor: isSolved ? 'var(--success-border)' : 'var(--border-strong)', marginTop: '0.75rem', padding: '1.25rem' }}>
                 <div className="section-header" style={{ marginBottom: '0.75rem' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
                     {isSolved ? <CheckCircle2 size={20} color="var(--success-text)" /> : <Eye size={20} color="var(--text-muted)" />}
