@@ -1524,5 +1524,77 @@ header {
   }
 }
 
+@keyframes sectionDepthEnter {
+  0% {
+    opacity: 0;
+    transform: perspective(1000px) translateZ(-16px) translateY(8px);
+  }
+  100% {
+    opacity: 1;
+    transform: perspective(1000px) translateZ(0) translateY(0);
+  }
+}
+
+.section-depth-transition {
+  animation: sectionDepthEnter 260ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes confidenceBarFill {
+  0% { transform: scaleX(0); }
+  100% { transform: scaleX(1); }
+}
+
+.confidence-bar-fill {
+  transform-origin: left center;
+  animation: confidenceBarFill 520ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.btn-primary {
+  position: relative;
+  overflow: hidden;
+  transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 220ms ease, filter 180ms ease;
+}
+
+.btn-primary:hover:not(:disabled) {
+  transform: translateY(-2px) scale(1.015);
+  box-shadow: 0 10px 26px rgba(249, 115, 22, 0.32);
+}
+
+.btn-primary:active:not(:disabled) {
+  transform: translateY(0) scale(0.985);
+}
+
+.btn-primary::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.35) 10%, transparent 10.01%);
+  transform: scale(10);
+  opacity: 0;
+  transition: transform 420ms, opacity 520ms;
+  pointer-events: none;
+}
+
+.btn-primary:active::after {
+  transform: scale(0);
+  opacity: 0.45;
+  transition: 0s;
+}
+
+.reduced-motion .section-depth-transition,
+.reduced-motion .confidence-bar-fill {
+  animation: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .section-depth-transition,
+  .confidence-bar-fill {
+    animation: none !important;
+  }
+  .btn-primary:hover:not(:disabled) {
+    transform: none;
+  }
+}
+
 
 

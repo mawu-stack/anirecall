@@ -539,6 +539,7 @@ export default function Home() {
       )}
 
       {/* Mode View: Story / Scene Search (Default) */}
+      <div key={activeSection} className={reducedMotion ? '' : 'section-depth-transition'}>
       {activeSection === 'recall' && currentMode === 'story' && (
         <main>
           {!hasActiveSearch && !isLoading ? (
@@ -964,6 +965,7 @@ export default function Home() {
           onAddToAnimeIKnow={handleAddToAnimeIKnow}
         />
       )}
+      </div>
 
       {/* Modals */}
       {refiningCandidate && (
