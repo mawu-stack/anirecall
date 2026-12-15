@@ -20,6 +20,7 @@ import DiscoverHub from '../components/DiscoverHub';
 import FragmentToFocus from '../components/FragmentToFocus';
 import Footer from '../components/Footer';
 import AgentWorkspace from '../components/AgentWorkspace';
+import InvestigationBoard from '../components/InvestigationBoard';
 import { deriveArtworkAccent } from '../lib/artwork-accent';
 import {
   EMPTY_COLLECTION,
@@ -68,6 +69,10 @@ export default function Home() {
   const [showFragmentFocus, setShowFragmentFocus] = useState(true);
   const [selectedExample, setSelectedExample] = useState(null);
   const [showClueBuilder, setShowClueBuilder] = useState(false);
+  const [agentTrace, setAgentTrace] = useState([]);
+  const [confidenceLabel, setConfidenceLabel] = useState('');
+  const [usedSources, setUsedSources] = useState([]);
+  const [rejectedCandidates, setRejectedCandidates] = useState([]);
   const historyItems = collection.foundAnime || [];
 
   // Race condition & cancellation protection: invalidate & abort stale/cancelled requests
@@ -319,6 +324,7 @@ export default function Home() {
     customExcluded = null,
     customMode = null,
     followUpAnswer = null,
+    feedback = null,
     isRefinement = false,
     isNewSearch = false
   } = {}) => {
@@ -343,6 +349,10 @@ export default function Home() {
     setErrorMessage('');
     if (isNewSearch) {
       setCollaborationTrace(null);
+      setAgentTrace([]);
+      setConfidenceLabel('');
+      setUsedSources([]);
+      setRejectedCandidates([]);
     }
 
     try {
@@ -355,6 +365,7 @@ export default function Home() {
           existingClues: isNewSearch ? [] : activeClues,
           excludedIds: isNewSearch ? [] : activeExcluded,
           followUpAnswer,
+          feedback,
           mode: activeMode,
           answeredCategories: isNewSearch ? [] : answeredCategories,
           previousQuestions: isNewSearch ? [] : previousQuestions,
@@ -378,6 +389,9 @@ export default function Home() {
         setProviderStatus(json.data.providerStatus || 'fallback_fixture');
         setGeminiDiagnostics(json.data.geminiDiagnostics || null);
         setCollaborationTrace(json.data.collaborationTrace || null);
+        setAgentTrace(json.data.trace || []);
+        setConfidenceLabel(json.data.confidenceLabel || '');
+        setUsedSources(json.data.usedSources || []);
         if (json.data.answeredCategories) setAnsweredCategories(json.data.answeredCategories);
         if (json.data.previousQuestions) setPreviousQuestions(json.data.previousQuestions);
       } else {
@@ -430,8 +444,16 @@ export default function Home() {
     const candidateUid = getAnimeUid(candidate);
     const updatedExcluded = [...excludedIds, candidateUid];
     setExcludedIds(updatedExcluded);
-    // Re-filter immediately excluding this candidate
-    executeSearch({ customExcluded: updatedExcluded, isRefinement: true });
+    setRejectedCandidates(prev => [
+      ...prev.filter(r => r.uid !== candidateUid),
+      { uid: candidateUid, title: candidate.title, reason: 'Rejected by user ("Not this one")' }
+    ]);
+    // Re-filter immediately excluding this candidate with feedback into the loop
+    executeSearch({
+      customExcluded: updatedExcluded,
+      feedback: `User rejected ${candidate.title}; find another candidate matching clues.`,
+      isRefinement: true
+    });
   };
 
   // Refine candidate ("Close, but...") opens accessible inline RefineModal
@@ -746,6 +768,38 @@ export default function Home() {
                   onSkip={() => setShowFragmentFocus(false)}
                 />
               )}
+              <InvestigationBoard
+                isLoading={isLoading}
+                clues={clues}
+                candidates={candidates}
+                rejectedCandidates={rejectedCandidates}
+                trace={agentTrace}
+                confidenceLabel={confidenceLabel}
+                providerStatus={providerStatus}
+                isDemoMode={isDemoMode}
+                usedSources={usedSources}
+                reducedMotion={reducedMotion}
+                onConfirmTop={(cand) => {
+                  setRecallAccepted(true);
+                  handleConfirmCandidate(cand);
+                }}
+                onRejectTop={handleExcludeCandidate}
+                onAddClueWithFeedback={(text) => {
+                  const newClue = {
+                    id: `clue-user-${Date.now()}`,
+                    category: 'scene',
+                    text,
+                    confidence: 'sure'
+                  };
+                  const updatedClues = [...clues, newClue];
+                  setClues(updatedClues);
+                  executeSearch({
+                    customClues: updatedClues,
+                    feedback: `User added clue: ${text}`,
+                    isRefinement: true
+                  });
+                }}
+              />
               <AgentWorkspace
                 testId="recall-agent-workspace"
                 taskTitle="Investigate This Memory"
