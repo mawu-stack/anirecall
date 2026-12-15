@@ -58,6 +58,17 @@ export default function InvestigationBoard({
   const hasFixture = isDemoMode || providerStatus === 'missing_credentials' || providerStatus === 'fallback_fixture' || usedSources.includes('fixture');
   const hasJikan = usedSources.includes('jikan') || candidates.some(c => c?.source === 'mal' || String(c?.uid || '').startsWith('mal:'));
   const reviewerFeedbackSteps = (Array.isArray(trace) ? trace : []).filter(t => t.agent === 'Reviewer' || t.role === 'reviewer');
+  const lastStep = Array.isArray(trace) && trace.length > 0 ? trace[trace.length - 1] : null;
+  const activeAgentName = isLoading
+    ? 'Searcher'
+    : (lastStep?.agent === 'Reviewer' || reviewerFeedbackSteps.length > 0 ? 'Reviewer' : (lastStep?.agent || 'Interpreter'));
+  const hasHandoff = Array.isArray(trace) && trace.some(t => t.agent === 'Searcher') && (isLoading || trace.some(t => t.agent === 'Reviewer'));
+
+  const AGENT_ORBS = [
+    { id: 'Interpreter', color: '#8b5cf6', glow: 'rgba(139, 92, 246, 0.72)', label: 'Clue Structuring' },
+    { id: 'Searcher', color: '#fb7185', glow: 'rgba(251, 113, 133, 0.72)', label: 'Catalog Retrieval' },
+    { id: 'Reviewer', color: '#34d399', glow: 'rgba(52, 211, 153, 0.72)', label: 'Evidence Audit' }
+  ];
 
   const handleClueSubmit = (e) => {
     e.preventDefault();
@@ -151,6 +162,43 @@ export default function InvestigationBoard({
               </span>
             )}
           </div>
+        </div>
+
+        {/* Agent Orbs & Handoff Spark driven by trace */}
+        <div className="agent-orbs-track" data-testid="agent-orbs-track" aria-label="Agent pipeline activity">
+          <div
+            aria-hidden="true"
+            style={{
+              position: 'absolute',
+              left: '8%',
+              right: '8%',
+              top: '50%',
+              height: '1px',
+              background: 'linear-gradient(90deg, rgba(139,92,246,0.45), rgba(251,113,133,0.45), rgba(52,211,153,0.45))',
+              zIndex: 0
+            }}
+          />
+          {!reducedMotion && (isLoading || hasHandoff) && (
+            <span className="agent-orb-spark" aria-hidden="true" />
+          )}
+          {AGENT_ORBS.map((orb) => {
+            const isActive = activeAgentName === orb.id || (isLoading && orb.id === 'Searcher');
+            const ran = Array.isArray(trace) && trace.some(t => t.agent === orb.id);
+            return (
+              <div key={orb.id} className="agent-orb-node">
+                <span
+                  className={`agent-orb-sphere ${isActive ? 'active' : ''}`}
+                  style={{ '--orb-color': orb.color, '--orb-glow': orb.glow, opacity: isActive || ran || isLoading ? 1 : 0.48 }}
+                />
+                <div style={{ minWidth: 0 }}>
+                  <div style={{ fontSize: '0.74rem', fontWeight: 700, color: 'var(--text-primary)' }}>{orb.id}</div>
+                  <div style={{ fontSize: '0.66rem', color: 'var(--text-muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                    {orb.label}
+                  </div>
+                </div>
+              </div>
+            );
+          })}
         </div>
 
         {/* Active Investigation Stages when loading (replaces plain spinner) */}

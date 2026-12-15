@@ -1307,5 +1307,81 @@ header {
   }
 }
 
+/* ============================================================
+   IMMERSIVE V2: AGENT ORBS, CASE BOARD 3D, SEALED FLIP & MOTION
+   ============================================================ */
+@keyframes orbPulse {
+  0%, 100% { transform: scale(1); box-shadow: 0 0 18px var(--orb-glow); }
+  50% { transform: scale(1.16); box-shadow: 0 0 32px var(--orb-glow), 0 0 8px #ffffff; }
+}
+
+@keyframes sparkTravel {
+  0% { left: 8%; opacity: 0; }
+  15% { opacity: 1; }
+  85% { opacity: 1; }
+  100% { left: 92%; opacity: 0; }
+}
+
+.agent-orbs-track {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.75rem 0.9rem;
+  border-radius: 12px;
+  background: rgba(8, 11, 20, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  margin-top: 0.75rem;
+}
+
+.agent-orb-node {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.agent-orb-sphere {
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  flex-shrink: 0;
+  background: radial-gradient(circle at 32% 30%, #ffffff 0%, var(--orb-color) 48%, rgba(7, 9, 15, 0.9) 100%);
+  box-shadow: 0 0 14px var(--orb-glow);
+  transition: transform 240ms ease, box-shadow 240ms ease;
+}
+
+.agent-orb-sphere.active {
+  animation: orbPulse 1.5s ease-in-out infinite;
+}
+
+.agent-orb-spark {
+  position: absolute;
+  top: 50%;
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  transform: translate(-50%, -50%);
+  background: radial-gradient(circle, #ffffff 0%, #fb7185 55%, transparent 100%);
+  box-shadow: 0 0 14px #fb7185, 0 0 24px #8b5cf6;
+  pointer-events: none;
+  z-index: 1;
+  animation: sparkTravel 1.8s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+.reduced-motion .agent-orb-sphere.active,
+.reduced-motion .agent-orb-spark {
+  animation: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .agent-orb-sphere.active,
+  .agent-orb-spark {
+    animation: none !important;
+  }
+}
+
 
 
