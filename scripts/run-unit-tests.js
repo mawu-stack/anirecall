@@ -774,8 +774,9 @@ async function runUnitTests() {
       }
     });
 
-    assert(resLimit.collaborationTrace?.roundsCompleted === 2, `Stopped at max 2 rounds (Got: ${resLimit.collaborationTrace?.roundsCompleted})`);
+    assert(resLimit.collaborationTrace?.roundsCompleted === 4, `Stopped at max 4 rounds / 3 revisions (Got: ${resLimit.collaborationTrace?.roundsCompleted})`);
     assert(resLimit.collaborationTrace?.stopReason === 'round_limit_reached', `stopReason is round_limit_reached (Got: ${resLimit.collaborationTrace?.stopReason})`);
+    assert(resLimit.confidenceLabel === 'low confidence', `Labeled low confidence after max revisions (Got: ${resLimit.confidenceLabel})`);
     assert(resLimit.candidates.length === 0, 'Returned 0 candidates');
   } catch (err) {
     assert(false, `Test 25 failed with error: ${err.message}`);
