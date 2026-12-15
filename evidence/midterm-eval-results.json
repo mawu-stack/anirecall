@@ -1,0 +1,155 @@
+{
+  "baseline": "midterm-baseline (f9839ed)",
+  "results": [
+    {
+      "id": "scene-1",
+      "inputType": "scene",
+      "success": true,
+      "crashed": false,
+      "resultSummary": "top=Steins;Gate",
+      "rounds": 1,
+      "toolCalls": 1,
+      "invalidHandled": null
+    },
+    {
+      "id": "scene-2",
+      "inputType": "scene",
+      "success": true,
+      "crashed": false,
+      "resultSummary": "top=Death Note",
+      "rounds": 1,
+      "toolCalls": 1,
+      "invalidHandled": null
+    },
+    {
+      "id": "scene-3",
+      "inputType": "scene",
+      "success": true,
+      "crashed": false,
+      "resultSummary": "top=Cowboy Bebop",
+      "rounds": 1,
+      "toolCalls": 1,
+      "invalidHandled": null
+    },
+    {
+      "id": "scene-4",
+      "inputType": "scene",
+      "success": true,
+      "crashed": false,
+      "resultSummary": "top=Fullmetal Alchemist: Brotherhood",
+      "rounds": 1,
+      "toolCalls": 1,
+      "invalidHandled": null
+    },
+    {
+      "id": "scene-5",
+      "inputType": "scene",
+      "success": true,
+      "crashed": false,
+      "resultSummary": "top=Spirited Away",
+      "rounds": 1,
+      "toolCalls": 1,
+      "invalidHandled": null
+    },
+    {
+      "id": "title-1",
+      "inputType": "title",
+      "success": true,
+      "crashed": false,
+      "resultSummary": "top=Steins;Gate",
+      "rounds": 1,
+      "toolCalls": 1,
+      "invalidHandled": null
+    },
+    {
+      "id": "title-2",
+      "inputType": "title",
+      "success": true,
+      "crashed": false,
+      "resultSummary": "top=Death Note",
+      "rounds": 1,
+      "toolCalls": 1,
+      "invalidHandled": null
+    },
+    {
+      "id": "title-3",
+      "inputType": "title",
+      "success": true,
+      "crashed": false,
+      "resultSummary": "top=Cowboy Bebop",
+      "rounds": 1,
+      "toolCalls": 1,
+      "invalidHandled": null
+    },
+    {
+      "id": "char-1",
+      "inputType": "character",
+      "success": true,
+      "crashed": false,
+      "resultSummary": "top=Tokyo Ghoul",
+      "rounds": 1,
+      "toolCalls": 1,
+      "invalidHandled": null
+    },
+    {
+      "id": "char-2",
+      "inputType": "character",
+      "success": true,
+      "crashed": false,
+      "resultSummary": "top=Fullmetal Alchemist: Brotherhood",
+      "rounds": 1,
+      "toolCalls": 1,
+      "invalidHandled": null
+    },
+    {
+      "id": "fail-empty",
+      "inputType": "failure",
+      "success": false,
+      "crashed": false,
+      "resultSummary": "HTTP 200 accepted (0 candidates)",
+      "rounds": 0,
+      "toolCalls": 2,
+      "invalidHandled": false
+    },
+    {
+      "id": "fail-whitespace",
+      "inputType": "failure",
+      "success": false,
+      "crashed": false,
+      "resultSummary": "HTTP 200 accepted (0 candidates)",
+      "rounds": 0,
+      "toolCalls": 2,
+      "invalidHandled": false
+    },
+    {
+      "id": "fail-3000chars",
+      "inputType": "failure",
+      "success": true,
+      "crashed": false,
+      "resultSummary": "HTTP 400 rejected",
+      "rounds": 0,
+      "toolCalls": 0,
+      "invalidHandled": true
+    },
+    {
+      "id": "fail-gibberish",
+      "inputType": "failure",
+      "success": false,
+      "crashed": false,
+      "resultSummary": "0 candidates, no ok:false (providerStatus=missing_credentials)",
+      "rounds": 1,
+      "toolCalls": 1,
+      "invalidHandled": true
+    },
+    {
+      "id": "fail-wrongtype",
+      "inputType": "failure",
+      "success": true,
+      "crashed": false,
+      "resultSummary": "HTTP 400 rejected",
+      "rounds": 0,
+      "toolCalls": 0,
+      "invalidHandled": true
+    }
+  ]
+}
