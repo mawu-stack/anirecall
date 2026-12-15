@@ -11,6 +11,7 @@ import {
 import { formatChallengePreparationSummary } from '../lib/challenge-format';
 import { LOCAL_POSTER_FALLBACK, handleImageFallback } from '../lib/image-fallback';
 import ExploreThisAnime from './ExploreThisAnime';
+import AgentWorkspace from './AgentWorkspace';
 
 const MODE_OPTIONS = [
   { id: 'guess_anime', label: 'Guess the Anime', desc: 'Text clues or progressive poster reveal', icon: Sparkles },
@@ -80,6 +81,14 @@ export default function MysteryMode({
   const [isLoading, setIsLoading] = useState(false);
   const [isActionPending, setIsActionPending] = useState(false);
   const activeRoundReqRef = useRef(0);
+
+  // Agent Challenge Session Preparation State
+  const [prepStatus, setPrepStatus] = useState('idle'); // 'idle' | 'running' | 'completed' | 'unresolved' | 'cancelled' | 'failed'
+  const [prepTrace, setPrepTrace] = useState(null);
+  const [preparedRounds, setPreparedRounds] = useState([]);
+  const [prepAccepted, setPrepAccepted] = useState(false);
+  const prepAbortRef = useRef(null);
+  const prepReqSeqRef = useRef(0);
 
   // Session Metrics
   const [roundIndex, setRoundIndex] = useState(1);
@@ -523,7 +532,99 @@ export default function MysteryMode({
     }
   };
 
+  const handlePrepareSession = async () => {
+    const reqId = ++prepReqSeqRef.current;
+    if (prepAbortRef.current) prepAbortRef.current.abort();
+    const controller = new AbortController();
+    prepAbortRef.current = controller;
+
+    setPrepStatus('running');
+    setPrepAccepted(false);
+    setPreparedRounds([]);
+
+    const effectiveSelected =
+      poolSource === 'known'
+        ? animeIKnowPool
+        : poolSource === 'custom'
+        ? customAnimeList
+        : [];
+
+    try {
+      const res = await fetch('/api/mystery/prepare-session', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        signal: controller.signal,
+        body: JSON.stringify({
+          mode: challengeMode,
+          difficulty,
+          roundType,
+          spoilerOptIn,
+          selectedAnime: effectiveSelected,
+          includeRelated,
+          excludeQuestionKeys: recentlyPlayedKeys,
+          requestedRounds: Math.min(5, Math.max(1, sessionLength))
+        })
+      });
+      const json = await res.json();
+      if (reqId !== prepReqSeqRef.current) return;
+      if (!res.ok || !json?.success || !json?.data) {
+        setPrepStatus('failed');
+        return;
+      }
+      const { rounds = [], collaborationTrace } = json.data;
+      setPreparedRounds(rounds);
+      setPrepTrace(collaborationTrace || null);
+      setPrepStatus(rounds.length > 0 ? 'completed' : 'unresolved');
+    } catch (err) {
+      if (err?.name === 'AbortError' || reqId !== prepReqSeqRef.current) return;
+      setPrepStatus('failed');
+    }
+  };
+
+  const handleCancelPreparation = () => {
+    prepReqSeqRef.current += 1;
+    if (prepAbortRef.current) prepAbortRef.current.abort();
+    setPrepStatus('cancelled');
+  };
+
+  const launchPreparedRound = (item, idx = 1, total = 1) => {
+    setPhase('playing');
+    setRoundIndex(idx);
+    setSessionLength(total);
+    setScore(idx === 1 ? 0 : score);
+    setStreak(idx === 1 ? 0 : streak);
+    setSessionResults(idx === 1 ? [] : sessionResults);
+    setChallengeData(item.challengePublic);
+    setRoundToken(item.roundToken);
+    setLimitationNote(item.limitationNote || '');
+    setUserGuess('');
+    setFeedbackMsg('');
+    setRightAnimeBanner('');
+    setIsSolved(false);
+    setIsRevealed(false);
+    setRoundOutcomeKind('');
+    setAnswerSummary(null);
+    setChoiceOptions(null);
+    setMultipleChoiceUsed(false);
+    setLastAwarded(0);
+    setUnavailableInfo(null);
+  };
+
+  const handleAcceptPreparedSession = () => {
+    if (preparedRounds.length === 0) return;
+    setPrepAccepted(true);
+    const [first, ...rest] = preparedRounds;
+    setPreparedRounds(rest);
+    launchPreparedRound(first, 1, preparedRounds.length);
+  };
+
   const handleAdvanceSession = () => {
+    if (preparedRounds.length > 0) {
+      const [nextItem, ...rest] = preparedRounds;
+      setPreparedRounds(rest);
+      launchPreparedRound(nextItem, roundIndex + 1, sessionLength);
+      return;
+    }
     if (practiceQueue && practiceQueue.length > 0) {
       const nextList = practiceQueue.slice(1);
       setPracticeQueue(nextList);
@@ -1022,6 +1123,28 @@ export default function MysteryMode({
           )}
 
           </div>
+
+          <AgentWorkspace
+            testId="challenge-agent-workspace"
+            taskTitle="Build My Challenge (Session Planner • Quiz Curator • Evidence Verifier)"
+            taskDescription={
+              preparedRounds.length > 0
+                ? `Prepared ${preparedRounds.length} verified round(s) ready to play without per-guess AI calls. Zero answers disclosed.`
+                : 'Agents plan your session, curate verified questions, and run anti-leakage verification before you enter the arena.'
+            }
+            constraintsSummary={`Mode: ${challengeMode} • Difficulty: ${difficulty} • Rounds: ${Math.min(5, sessionLength)} • Pool: ${poolSource === 'custom' ? `${customAnimeList.length} selected` : poolSource}`}
+            status={prepStatus}
+            activeStageLabel="Planning session, curating questions & verifying zero leakage"
+            trace={prepTrace}
+            accepted={prepAccepted}
+            startLabel="Build my challenge"
+            acceptLabel={`Enter Arena (${preparedRounds.length} ready)`}
+            onStart={handlePrepareSession}
+            onCancel={handleCancelPreparation}
+            onEditConstraints={() => setShowOptionalSettings(true)}
+            onAccept={handleAcceptPreparedSession}
+            onRetry={handlePrepareSession}
+          />
 
           {/* Primary Start Action */}
           <div style={{ display: 'flex', justifyContent: 'flex-end' }}>

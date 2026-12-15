@@ -774,8 +774,9 @@ async function runUnitTests() {
       }
     });
 
-    assert(resLimit.collaborationTrace?.roundsCompleted === 2, `Stopped at max 2 rounds (Got: ${resLimit.collaborationTrace?.roundsCompleted})`);
+    assert(resLimit.collaborationTrace?.roundsCompleted === 4, `Stopped at max 4 rounds / 3 revisions (Got: ${resLimit.collaborationTrace?.roundsCompleted})`);
     assert(resLimit.collaborationTrace?.stopReason === 'round_limit_reached', `stopReason is round_limit_reached (Got: ${resLimit.collaborationTrace?.stopReason})`);
+    assert(resLimit.confidenceLabel === 'low confidence', `Labeled low confidence after max revisions (Got: ${resLimit.confidenceLabel})`);
     assert(resLimit.candidates.length === 0, 'Returned 0 candidates');
   } catch (err) {
     assert(false, `Test 25 failed with error: ${err.message}`);
@@ -1999,6 +2000,132 @@ async function runUnitTests() {
     assert(okRes.ok && okRes.status === 200 && okRes.contentType === 'image/webp' && okRes.buffer.byteLength === 4, 'Valid raster image passes cleanly');
   } catch (err) {
     assert(false, `Test 52 failed with error: ${err.message}`);
+  }
+
+  console.log('\n-----------------------------------------------------');
+  console.log('Test 53: Challenge Session Preparation Agent — Revision, Cancellation & Zero Leakage');
+  try {
+    const { runChallengePreparationAgent } = await import('../lib/challenge-agent.js');
+
+    // 53a: Verifier rejects attempt 1 -> Curator revises -> attempt 2 accepted; zero answer leakage in trace
+    let curatorCalls = 0;
+    let verifierCalls = 0;
+    const prepRes = await runChallengePreparationAgent({
+      mode: 'guess_anime',
+      difficulty: 'casual',
+      requestedRounds: 1,
+      deps: {
+        hasGeminiKey: () => true,
+        getGeminiModel: () => 'mock-gemini',
+        callGemini: async (_prompt, opts) => {
+          if (opts.stage === 'sessionPlanner') {
+            return JSON.stringify({ modeOrder: ['guess_anime'], note: 'Safe 1-round plan' });
+          }
+          if (opts.stage === 'evidenceVerifier') {
+            verifierCalls++;
+            return JSON.stringify(
+              verifierCalls === 1
+                ? { decision: 'revise', reason: 'Hint 1 too ambiguous; curate another.' }
+                : { decision: 'accept', reason: 'Verified grounding and progressive hints.' }
+            );
+          }
+          return '{}';
+        },
+        prepareRound: async () => {
+          curatorCalls++;
+          return {
+            unavailable: false,
+            roundToken: `tok-${curatorCalls}`,
+            challengePublic: {
+              questionKey: curatorCalls === 1 ? 'mal:1535' : 'mal:9253',
+              questionType: 'anime',
+              totalHints: 3,
+              revealedHints: [{ stage: 'era', label: 'Era', text: 'TV (2011)' }]
+            },
+            internalQuestionForTest: {
+              answer: curatorCalls === 1 ? 'Death Note' : 'Steins;Gate',
+              hints: [{ text: 'TV (2011)' }]
+            }
+          };
+        },
+        validateRound: () => ({ valid: true, issues: [] })
+      }
+    });
+
+    assert(curatorCalls === 2, `Curator revised once after Verifier rejection (Calls: ${curatorCalls})`);
+    assert(prepRes.preparedCount === 1 && prepRes.rounds[0].roundToken === 'tok-2', 'Accepted revised round tok-2');
+    assert(prepRes.collaborationTrace.executionMode === 'multi_agent_ai', 'Execution mode is multi_agent_ai');
+    const prepTraceStr = JSON.stringify(prepRes.collaborationTrace);
+    assert(!prepTraceStr.includes('Death Note') && !prepTraceStr.includes('Steins;Gate'), 'Challenge preparation trace never leaks upcoming answers');
+
+    // 53b: Cancellation propagates cleanly
+    const abortCtrl = new AbortController();
+    abortCtrl.abort();
+    const cancelPrep = await runChallengePreparationAgent({
+      requestedRounds: 2,
+      signal: abortCtrl.signal
+    });
+    assert(cancelPrep.collaborationTrace.stopReason === 'cancelled' && cancelPrep.preparedCount === 0, 'Cancelled preparation stops immediately with stopReason=cancelled');
+  } catch (err) {
+    assert(false, `Test 53 failed with error: ${err.message}`);
+  }
+
+  console.log('\n-----------------------------------------------------');
+  console.log('Test 54: Recommendation Agent — Revision, Exclusions, Duplicate Prevention & Cancellation');
+  try {
+    const { runRecommendationAgent } = await import('../lib/recommend-agent.js');
+
+    const mockCatalog = {
+      'steins;gate': { uid: 'mal:9253', title: 'Steins;Gate', genres: ['Sci-Fi', 'Thriller'], format: 'TV', year: 2011, synopsis: 'Time travel microwave.' },
+      'death note': { uid: 'mal:1535', title: 'Death Note', genres: ['Mystery', 'Psychological'], format: 'TV', year: 2006, synopsis: 'Shinigami notebook.' },
+      'psycho-pass': { uid: 'mal:13601', title: 'Psycho-Pass', genres: ['Sci-Fi', 'Psychological'], format: 'TV', year: 2012, synopsis: 'Sibyl System.' }
+    };
+
+    const recRes = await runRecommendationAgent({
+      likedTitles: ['Steins;Gate'],
+      dislikedTitles: ['Death Note'],
+      preferredGenres: ['Sci-Fi'],
+      maxResults: 2,
+      deps: {
+        hasGeminiKey: () => true,
+        getGeminiModel: () => 'mock-gemini',
+        callGemini: async (_p, opts) => {
+          if (opts.stage === 'preferencePlanner') {
+            return JSON.stringify({ genres: ['Sci-Fi'], searchQueries: ['Sci-Fi', 'Sci-Fi'] }); // intentional duplicate
+          }
+          if (opts.stage === 'recommendationReviewer') {
+            return JSON.stringify({
+              decision: 'revise',
+              rejectedUids: [],
+              revisedQueries: ['Psycho-Pass'],
+              feedback: 'Add a cyberpunk thriller pick for diversity.'
+            });
+          }
+          return '{}';
+        },
+        searchAnime: async (q) => {
+          const key = q.toLowerCase();
+          if (key === 'sci-fi') return [mockCatalog['steins;gate'], mockCatalog['death note']];
+          if (key === 'psycho-pass') return [mockCatalog['psycho-pass']];
+          return [];
+        }
+      }
+    });
+
+    const recTitles = recRes.recommendations.map(r => r.title);
+    assert(!recTitles.includes('Steins;Gate') && !recTitles.includes('Death Note'), 'Excludes already-liked and disliked titles');
+    assert(recTitles.includes('Psycho-Pass'), 'Revision query surfaced Psycho-Pass');
+    assert(recRes.collaborationTrace.events.some(e => e.action === 'blocked_duplicate_search'), 'Blocked duplicate search query');
+    assert(recRes.collaborationTrace.events.some(e => e.action === 'revise_recommendations'), 'Recorded revision after reviewer feedback');
+    assert(recRes.collaborationTrace.roundsCompleted === 2, 'Completed 2 rounds');
+
+    // 54b: Cancellation
+    const recAbort = new AbortController();
+    recAbort.abort();
+    const cancelRec = await runRecommendationAgent({ signal: recAbort.signal });
+    assert(cancelRec.collaborationTrace.stopReason === 'cancelled', 'Recommendation cancellation stops cleanly');
+  } catch (err) {
+    assert(false, `Test 54 failed with error: ${err.message}`);
   }
 
   if (capturedRevisionTrace) {

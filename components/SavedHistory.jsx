@@ -24,6 +24,7 @@ export default function SavedHistory({
   onRestoreItem,
   onClearAll,
   onPlayAnimePool,
+  onRecommendFromSelected,
   onPracticeMissed,
   onSaveToLater,
   onAddToAnimeIKnow
@@ -244,6 +245,17 @@ export default function SavedHistory({
                 >
                   <Play size={12} /> Build Challenge Pool from Selected ({selectedAnimeObjects.length})
                 </button>
+                {onRecommendFromSelected && (
+                  <button
+                    type="button"
+                    data-testid="recommend-from-selected-btn"
+                    onClick={() => onRecommendFromSelected(selectedAnimeObjects)}
+                    className="btn btn-secondary"
+                    style={{ fontSize: '0.76rem', padding: '0.3rem 0.7rem' }}
+                  >
+                    Recommend something new
+                  </button>
+                )}
               </div>
             )}
             {activeTab === 'animeIKnow' && animeIKnow.length > 0 && onPlayAnimePool && (

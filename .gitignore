@@ -13,11 +13,8 @@ build/
 dist/
 
 # Environment variables & secrets
-.env
-.env.local
-.env.development.local
-.env.test.local
-.env.production.local
+.env*
+!.env.example
 
 # Debug logs
 npm-debug.log*

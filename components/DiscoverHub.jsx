@@ -9,6 +9,7 @@ import { LOCAL_POSTER_FALLBACK, handleImageFallback } from '../lib/image-fallbac
 import { deriveArtworkAccent } from '../lib/artwork-accent';
 import DetailDrawer from './DetailDrawer';
 import DiscoverSpatialGallery from './DiscoverSpatialGallery';
+import AgentWorkspace from './AgentWorkspace';
 
 const COLLECTIONS = [
   { id: 'popular', label: 'Popular' },
@@ -29,6 +30,7 @@ export default function DiscoverHub({
   onSaveToLater,
   onAddToAnimeIKnow,
   onAddToChallengePool,
+  initialLikedAnime = [],
   reducedMotion = false,
   animeIKnowUids = [],
   savedForLaterUids = []
@@ -48,6 +50,71 @@ export default function DiscoverHub({
   const [error, setError] = useState('');
   const [activeDrawerAnime, setActiveDrawerAnime] = useState(null);
   const rowScrollRef = useRef(null);
+
+  // "Find my next anime" Agent Recommender state
+  const [showAgentFinder, setShowAgentFinder] = useState(initialLikedAnime.length > 0);
+  const [likedInput, setLikedInput] = useState(initialLikedAnime.map(a => a.title).filter(Boolean).join(', '));
+  const [dislikedInput, setDislikedInput] = useState('');
+  const [recStatus, setRecStatus] = useState('idle');
+  const [recTrace, setRecTrace] = useState(null);
+  const [recResults, setRecResults] = useState([]);
+  const [recAccepted, setRecAccepted] = useState(false);
+  const recAbortRef = useRef(null);
+  const recReqSeqRef = useRef(0);
+
+  useEffect(() => {
+    if (initialLikedAnime.length > 0) {
+      setLikedInput(initialLikedAnime.map(a => a.title).filter(Boolean).join(', '));
+      setShowAgentFinder(true);
+    }
+  }, [initialLikedAnime]);
+
+  const runFindNextAnime = async () => {
+    const reqId = ++recReqSeqRef.current;
+    if (recAbortRef.current) recAbortRef.current.abort();
+    const controller = new AbortController();
+    recAbortRef.current = controller;
+
+    setRecStatus('running');
+    setRecAccepted(false);
+
+    const likedTitles = likedInput.split(',').map(s => s.trim()).filter(Boolean);
+    const dislikedTitles = dislikedInput.split(',').map(s => s.trim()).filter(Boolean);
+
+    try {
+      const res = await fetch('/api/agent/recommend', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        signal: controller.signal,
+        body: JSON.stringify({
+          likedTitles,
+          dislikedTitles,
+          preferredGenres: genre ? [genre] : [],
+          format,
+          maxResults: 5
+        })
+      });
+      const json = await res.json();
+      if (reqId !== recReqSeqRef.current) return;
+      if (!res.ok || !json?.success || !json?.data) {
+        setRecStatus('failed');
+        return;
+      }
+      const recs = json.data.recommendations || [];
+      setRecResults(recs);
+      setRecTrace(json.data.collaborationTrace || null);
+      setRecStatus(recs.length > 0 ? 'completed' : 'unresolved');
+    } catch (err) {
+      if (err?.name === 'AbortError' || reqId !== recReqSeqRef.current) return;
+      setRecStatus('failed');
+    }
+  };
+
+  const cancelFindNextAnime = () => {
+    recReqSeqRef.current += 1;
+    if (recAbortRef.current) recAbortRef.current.abort();
+    setRecStatus('cancelled');
+  };
 
   const loadCollection = useCallback(async (targetPage = 1, append = false) => {
     setIsLoading(true);
@@ -278,6 +345,14 @@ export default function DiscoverHub({
       <div className="editorial-filter-bar">
         <div className="section-header" style={{ gap: '0.75rem' }}>
           <div className="pill-row">
+            <button
+              type="button"
+              data-testid="toggle-find-next-anime-btn"
+              onClick={() => setShowAgentFinder(s => !s)}
+              className={`pill-btn ${showAgentFinder ? 'accent' : ''}`}
+            >
+              <Sparkles size={13} /> Find my next anime
+            </button>
             {COLLECTIONS.map(c => (
               <button
                 key={c.id}
@@ -372,6 +447,63 @@ export default function DiscoverHub({
       {error && (
         <div className="panel" style={{ borderColor: 'var(--danger-border)', color: 'var(--danger-text)' }}>
           {error}
+        </div>
+      )}
+
+      {/* Agent-Led "Find my next anime" Workspace */}
+      {showAgentFinder && (
+        <div data-testid="discover-agent-finder-panel" style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+          <div style={{ display: 'flex', gap: '0.6rem', flexWrap: 'wrap', alignItems: 'center' }}>
+            <input
+              type="text"
+              value={likedInput}
+              onChange={(e) => setLikedInput(e.target.value)}
+              placeholder="Liked anime (comma-separated, e.g. Steins;Gate, Cowboy Bebop)"
+              aria-label="Liked anime titles"
+              className="input-field"
+              style={{ flex: '1 1 240px', borderRadius: '999px' }}
+            />
+            <input
+              type="text"
+              value={dislikedInput}
+              onChange={(e) => setDislikedInput(e.target.value)}
+              placeholder="Avoid / disliked titles..."
+              aria-label="Disliked anime titles"
+              className="input-field"
+              style={{ flex: '1 1 180px', borderRadius: '999px' }}
+            />
+          </div>
+
+          <AgentWorkspace
+            testId="discover-agent-workspace"
+            taskTitle="Find My Next Anime (Preference Planner • Researcher • Reviewer)"
+            taskDescription="Agents plan criteria from your likes/exclusions, search catalog records, review fit/diversity, and revise weak picks."
+            constraintsSummary={`Liked: ${likedInput || 'Auto'} • Avoid: ${dislikedInput || 'None'} • Genre: ${genre || 'Any'} • Format: ${format || 'Any'}`}
+            status={recStatus}
+            activeStageLabel="Planning preferences, searching catalog & reviewing fit"
+            trace={recTrace}
+            accepted={recAccepted}
+            startLabel="Find my next anime"
+            onStart={runFindNextAnime}
+            onCancel={cancelFindNextAnime}
+            onAccept={() => setRecAccepted(true)}
+            onRetry={runFindNextAnime}
+          />
+
+          {recResults.length > 0 && (
+            <div data-testid="discover-agent-recommendations" className="editorial-gallery-grid" style={{ marginBottom: '0.75rem' }}>
+              {recResults.map((rec, idx) => (
+                <article key={`ag-rec-${rec.uid || idx}`} className="surface-subcard" style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
+                  <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.66rem', color: 'var(--accent-signal-light)' }}>
+                    AGENT PICK 0{idx + 1}
+                  </div>
+                  <strong style={{ fontSize: '0.94rem', color: 'var(--text-primary)' }}>{rec.title}</strong>
+                  <div style={{ fontSize: '0.74rem', color: 'var(--text-secondary)', flex: 1 }}>{rec.reason}</div>
+                  {renderPosterActions(rec, true)}
+                </article>
+              ))}
+            </div>
+          )}
         </div>
       )}
 
