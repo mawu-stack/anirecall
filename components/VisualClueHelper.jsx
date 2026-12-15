@@ -60,9 +60,33 @@ const WATCHED_ERA_OPTIONS = [
   { label: 'Watched in Childhood (90s-00s)', category: 'watched_year', value: 'Watched in childhood (classic era)', icon: Clock }
 ];
 
+const GENRE_OPTIONS = [
+  { label: 'Sci-Fi / Time Travel', category: 'genre', value: 'Sci-Fi or time travel', icon: Rocket },
+  { label: 'Mystery / Thriller', category: 'genre', value: 'Mystery or psychological thriller', icon: Eye },
+  { label: 'Action / Battle', category: 'genre', value: 'Action or battle adventure', icon: Crosshair },
+  { label: 'Fantasy / Supernatural', category: 'genre', value: 'Fantasy or supernatural world', icon: Wand2 },
+  { label: 'Drama / Romance', category: 'genre', value: 'Drama or romance', icon: Sparkles }
+];
+
+const MOOD_OPTIONS = [
+  { label: 'Dark & Suspenseful', category: 'theme', value: 'Dark suspenseful psychological mood', icon: Skull },
+  { label: 'Warm & Whimsical', category: 'theme', value: 'Whimsical emotional Ghibli-like mood', icon: Sparkles },
+  { label: 'Melancholic / Tragic', category: 'theme', value: 'Bittersweet or tragic emotional tone', icon: Clock },
+  { label: 'High-Energy / Hype', category: 'theme', value: 'Fast-paced high energy tone', icon: Crosshair }
+];
+
+const ENDING_OPTIONS = [
+  { label: 'Bittersweet Ending', category: 'scene', value: 'Bittersweet or emotional ending', icon: Sparkles },
+  { label: 'Plot Twist / Mind-Bending', category: 'scene', value: 'Major plot twist or mind-bending finale', icon: HelpCircle },
+  { label: 'Heroic / Triumphant', category: 'scene', value: 'Triumphant resolution or sacrifice', icon: Crosshair },
+  { label: 'Open / Cliffhanger', category: 'scene', value: 'Open-ended or cliffhanger finale', icon: Clock }
+];
+
 export default function VisualClueHelper({ clues, onUpdateClues }) {
-  const [isExpanded, setIsExpanded] = useState(false);
-  const [activeTab, setActiveTab] = useState('setting'); // 'setting' | 'traits' | 'format' | 'release_era' | 'watched_era'
+  const [isExpanded, setIsExpanded] = useState(true);
+  const [activeTab, setActiveTab] = useState('genre'); // 'genre' | 'mood' | 'setting' | 'ending' | 'traits' | 'format' | 'release_era' | 'watched_era'
+  const [confidenceLevel, setConfidenceLevel] = useState(75);
+  const defaultConfidence = confidenceLevel >= 60 ? 'sure' : 'maybe';
 
   // Helper to check if a specific value is already in clues
   const findMatchingClue = (value) => {
@@ -75,12 +99,12 @@ export default function VisualClueHelper({ clues, onUpdateClues }) {
       // If already present, remove it
       onUpdateClues(clues.filter(c => c.id !== existing.id));
     } else {
-      // Add as new clue default to 'maybe' (soft preference)
+      // Add as new clue using the confidence slider value ('sure' or 'maybe')
       const newClue = {
         id: `clue-visual-${Date.now()}-${Math.random().toString(36).substr(2, 4)}`,
         category: opt.category,
         text: opt.value,
-        confidence: 'maybe'
+        confidence: defaultConfidence
       };
       onUpdateClues([...clues, newClue]);
     }
@@ -267,14 +291,41 @@ export default function VisualClueHelper({ clues, onUpdateClues }) {
 
       {isExpanded && (
         <div className="fade-in" style={{ marginTop: '0.85rem', paddingTop: '0.85rem', borderTop: '1px solid var(--border-subtle)' }}>
+          {/* Confidence Slider */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap', marginBottom: '0.75rem' }}>
+            <label htmlFor="clue-confidence-slider" style={{ fontSize: '0.76rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
+              Clue Confidence: <strong style={{ color: 'var(--accent-orange-bright)' }}>{confidenceLevel}% ({defaultConfidence})</strong>
+            </label>
+            <input
+              id="clue-confidence-slider"
+              data-testid="clue-confidence-slider"
+              type="range"
+              min="0"
+              max="100"
+              value={confidenceLevel}
+              onChange={(e) => {
+                const nextVal = Number(e.target.value);
+                setConfidenceLevel(nextVal);
+                const nextConf = nextVal >= 60 ? 'sure' : 'maybe';
+                if (clues.length > 0) {
+                  onUpdateClues(clues.map(c => c.id?.startsWith('clue-visual-') ? { ...c, confidence: nextConf } : c));
+                }
+              }}
+              style={{ flex: '0 1 180px', accentColor: 'var(--accent-signal)' }}
+            />
+          </div>
+
           {/* Sub-tabs */}
           <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap', marginBottom: '0.65rem' }}>
             {[
-              { id: 'setting', label: '1. Setting' },
-              { id: 'traits', label: '2. Protagonist & Traits' },
-              { id: 'format', label: '3. Format' },
-              { id: 'release_era', label: '4. Release Era' },
-              { id: 'watched_era', label: '5. When YOU Watched It' }
+              { id: 'genre', label: 'Genre' },
+              { id: 'mood', label: 'Mood' },
+              { id: 'setting', label: 'Setting' },
+              { id: 'ending', label: 'Ending' },
+              { id: 'traits', label: 'Traits' },
+              { id: 'format', label: 'Format' },
+              { id: 'release_era', label: 'Release Era' },
+              { id: 'watched_era', label: 'Watched Era' }
             ].map((tab) => (
               <button
                 key={tab.id}
@@ -297,7 +348,10 @@ export default function VisualClueHelper({ clues, onUpdateClues }) {
             ))}
           </div>
 
+          {activeTab === 'genre' && renderOptionList(GENRE_OPTIONS)}
+          {activeTab === 'mood' && renderOptionList(MOOD_OPTIONS)}
           {activeTab === 'setting' && renderOptionList(SETTING_OPTIONS)}
+          {activeTab === 'ending' && renderOptionList(ENDING_OPTIONS)}
           {activeTab === 'traits' && renderOptionList(TRAIT_OPTIONS)}
           {activeTab === 'format' && renderOptionList(FORMAT_OPTIONS)}
           {activeTab === 'release_era' && (

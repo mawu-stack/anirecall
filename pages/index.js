@@ -336,7 +336,10 @@ export default function Home() {
     const activeExcluded = customExcluded !== null ? customExcluded : excludedIds;
     const activeMode = customMode !== null ? customMode : searchMode;
 
-    if (!q.trim() && activeClues.length === 0) return;
+    if (!q.trim() && activeClues.length === 0) {
+      setErrorMessage('Please describe a scene, character, or title before starting an investigation.');
+      return;
+    }
 
     // Increment request ID & abort any prior in-flight request
     const currentReqId = ++activeRequestIdRef.current;
@@ -383,7 +386,7 @@ export default function Home() {
         return;
       }
 
-      if (res.ok && json.success && json.data) {
+      if (res.ok && json.success && json.data && json.ok !== false) {
         setClues(json.data.clues || []);
         setCandidates(json.data.candidates || []);
         setFollowUpQuestion(json.data.followUpQuestion || null);
@@ -404,20 +407,27 @@ export default function Home() {
         setCollaborationTrace(null);
         setGeminiDiagnostics(null);
         setProviderStatus('request_failed');
-        setErrorMessage(json.error || 'Failed to process memory clues.');
+        const friendlyMsg = json?.error && !/Error:|TypeError|ECONN|fetch failed/i.test(json.error)
+          ? json.error
+          : 'We could not reach the anime catalog right now. Please check your connection and retry.';
+        setErrorMessage(friendlyMsg);
       }
     } catch (err) {
       if (err?.name === 'AbortError' || currentReqId !== activeRequestIdRef.current) {
         return;
       }
-      console.error('Search request failed:', err);
       setCandidates([]);
       setFollowUpQuestion(null);
       setReasoningSummary('');
       setCollaborationTrace(null);
       setGeminiDiagnostics(null);
       setProviderStatus('request_failed');
-      setErrorMessage(err.message || 'Network error communicating with the AniRecall agent.');
+      const isTimeoutErr = /timeout|abort/i.test(err?.message || '');
+      setErrorMessage(
+        isTimeoutErr
+          ? 'The investigation timed out before all sources responded. Please retry.'
+          : 'You appear to be offline or the catalog service is temporarily unavailable. Please retry.'
+      );
     } finally {
       if (currentReqId === activeRequestIdRef.current) {
         setIsLoading(false);
@@ -527,14 +537,25 @@ export default function Home() {
           }}
         >
           <span>{errorMessage}</span>
-          <button
-            type="button"
-            onClick={() => setErrorMessage('')}
-            className="btn-ghost"
-            style={{ color: 'var(--danger-text)' }}
-          >
-            Dismiss
-          </button>
+          <div style={{ display: 'flex', gap: '0.45rem', alignItems: 'center' }}>
+            <button
+              type="button"
+              data-testid="recall-retry-btn"
+              onClick={() => executeSearch({ isRefinement: clues.length > 0 })}
+              className="btn btn-secondary"
+              style={{ fontSize: '0.76rem', padding: '0.28rem 0.65rem' }}
+            >
+              Retry
+            </button>
+            <button
+              type="button"
+              onClick={() => setErrorMessage('')}
+              className="btn-ghost"
+              style={{ color: 'var(--danger-text)' }}
+            >
+              Dismiss
+            </button>
+          </div>
         </div>
       )}
 
@@ -588,6 +609,12 @@ export default function Home() {
                   selectedExample={selectedExample}
                   showClueBuilder={showClueBuilder}
                   onToggleClueBuilder={() => setShowClueBuilder(prev => !prev)}
+                  onDemoRevisionCycle={() => {
+                    const demoQ = 'Girl enters a spirit bathhouse after her parents turn into pigs';
+                    setSelectedExample(null);
+                    setQuery(demoQ);
+                    executeSearch({ customQuery: demoQ, isNewSearch: true });
+                  }}
                 />
 
                 {showClueBuilder && (

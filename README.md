@@ -18,6 +18,48 @@ Developed as a university software engineering project combining natural languag
 
 ---
 
+## 🤖 Three-Agent Loop & Recovery Rules
+
+AniRecall's Recall pipeline (`POST /api/agent/recall` and alias `POST /api/recall`) coordinates three server-side roles in a bounded feedback loop:
+
+1. **Interpreter (`extractCluesTool`)**: Converts vague scene memories into structured clues (`genres`, `themes`, `characters`, `era`, `keywords`, `confidence`). Receives `previousProposal` and `feedbackHistory` on revision rounds.
+2. **Searcher (`searchAnime` / `getAnimeDetails`)**: Queries AniList GraphQL (`8s` timeout, 1 retry) and automatically falls back to Jikan v4 and then the local verified fixture catalog if needed (plus Trace.moe for screenshot search).
+3. **Reviewer (`runReviewerAgent`)**: Audits candidates against clues with deterministic code checks (empty results, duplicate titles, low score, clue overlap) that override any model `"accept"`/`"approve"`. When evidence is weak, it returns actionable feedback so the Interpreter and Searcher revise.
+
+**Stop & Recovery Rules:**
+- **Revision Cap:** At most **3 revision rounds** (4 rounds total); exhausted searches return the best grounded matches labeled `"low confidence"`.
+- **Deadlines & Rate Limits:** `20s` overall request deadline, `12 requests/minute/IP` sliding-window rate limit, `1mb` request body limit, and `MAX_LLM_CALLS` budget cap.
+- **Graceful Failures:** Invalid inputs (empty, whitespace-only, `>2000` chars, non-string) or total catalog outages return HTTP 200 with `{ ok: false, error }` and a user-readable message—never a crash.
+
+---
+
+## 🛠️ Local Setup, Environment Variables & Testing
+
+```bash
+git clone https://github.com/mawu-stack/anirecall.git
+cd anirecall
+npm install
+cp .env.example .env.local
+npm run dev
+```
+
+**Environment Variables (names only — keep all secret values strictly server-side in `.env.local`):**
+- `LLM_PROVIDER` (`mock` by default for deterministic offline testing, or `gemini`)
+- `MAX_LLM_CALLS` (call budget cap when `LLM_PROVIDER=gemini`, default `10`)
+- `GEMINI_API_KEY`
+- `GEMINI_MODEL`
+- `GAME_TOKEN_SECRET`
+- `NEXT_PUBLIC_ENABLE_3D` (`false` disables the ambient 3D background)
+
+**Running Tests & Evaluation:**
+```bash
+npm run test:unit          # 255 offline unit & mocked-agent assertions
+node scripts/eval-recall.js # 15-query deterministic fake-fetch evaluation
+npm run build              # Next.js production build
+```
+
+---
+
 ## 🌟 Key Features
 
 ### 1. Natural-Language Memory Search
