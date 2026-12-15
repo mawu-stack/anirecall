@@ -59,8 +59,15 @@ export default function InvestigationBoard({
 
   const hasFixture = isDemoMode || providerStatus === 'missing_credentials' || providerStatus === 'fallback_fixture' || usedSources.includes('fixture');
   const hasJikan = usedSources.includes('jikan') || candidates.some(c => c?.source === 'mal' || String(c?.uid || '').startsWith('mal:'));
-  const reviewerFeedbackSteps = (Array.isArray(trace) ? trace : []).filter(t => t.agent === 'Reviewer' || t.role === 'reviewer');
-  const lastStep = Array.isArray(trace) && trace.length > 0 ? trace[trace.length - 1] : null;
+  const traceList = Array.isArray(trace) ? trace : [];
+  const reviewerFeedbackSteps = traceList.filter(t => t.agent === 'Reviewer' || t.role === 'reviewer');
+  const interpCount = traceList.filter(t => t.agent === 'Interpreter' || t.role === 'interpreter').length;
+  const searchToolSteps = traceList.filter(t => t.role === 'catalog_tool');
+  const fallbackCount = searchToolSteps.filter(t => t.status === 'fallback').length;
+  const rejectionCount = reviewerFeedbackSteps.filter(t => /decision=revise|decision=insufficient_evidence/i.test(t.summary || '')).length;
+  const revisionRounds = new Set(traceList.filter(t => (t.round || 0) > 1).map(t => t.round)).size;
+  const resultSummaryLabel = confidenceLabel === 'low confidence' ? 'low confidence' : (candidates.length > 0 ? 'ok' : 'no match');
+  const lastStep = traceList.length > 0 ? traceList[traceList.length - 1] : null;
   const activeAgentName = isLoading
     ? 'Searcher'
     : (lastStep?.agent === 'Reviewer' || reviewerFeedbackSteps.length > 0 ? 'Reviewer' : (lastStep?.agent || 'Interpreter'));
@@ -234,6 +241,26 @@ export default function InvestigationBoard({
                 <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>{stage.desc}</div>
               </div>
             ))}
+          </div>
+        )}
+
+        {/* Per-agent Status Summary Line computed from trace */}
+        {!isLoading && traceList.length > 0 && (
+          <div
+            data-testid="agent-status-summary-line"
+            style={{
+              marginTop: '0.65rem',
+              padding: '0.45rem 0.65rem',
+              borderRadius: '8px',
+              background: 'rgba(255, 255, 255, 0.03)',
+              border: '1px solid rgba(255, 255, 255, 0.07)',
+              fontFamily: 'var(--font-mono)',
+              fontSize: '0.7rem',
+              color: 'var(--text-secondary)',
+              lineHeight: 1.5
+            }}
+          >
+            Interpreter: {interpCount} clue set{interpCount === 1 ? '' : 's'} | Searcher: {searchToolSteps.length} tool call{searchToolSteps.length === 1 ? '' : 's'}, {fallbackCount} fallback | Reviewer: {rejectionCount} rejection{rejectionCount === 1 ? '' : 's'}, {revisionRounds} revision{revisionRounds === 1 ? '' : 's'} | Result: {resultSummaryLabel}
           </div>
         )}
 
