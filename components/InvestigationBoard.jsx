@@ -552,6 +552,25 @@ export default function InvestigationBoard({
                       [R{step.round} • {step.agent}]
                     </strong>
                     <span style={{ color: 'var(--text-secondary)' }}>{step.summary}</span>
+                    {(step.role === 'catalog_tool' || step.query || step.source) && (
+                      <div
+                        data-testid="how-tool-call-meta"
+                        style={{
+                          marginTop: '0.2rem',
+                          fontSize: '0.7rem',
+                          color: 'var(--text-muted)',
+                          fontFamily: 'var(--font-mono)',
+                          display: 'flex',
+                          flexWrap: 'wrap',
+                          gap: '0.55rem'
+                        }}
+                      >
+                        {step.source && <span>source: {step.source}</span>}
+                        {step.query && <span>query: "{step.query}"</span>}
+                        {typeof step.resultCount === 'number' && <span>results: {step.resultCount}</span>}
+                        <span>status: {step.status || 'ok'}</span>
+                      </div>
+                    )}
                   </div>
                   <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.68rem', color: 'var(--text-muted)', flexShrink: 0 }}>
                     {step.durationMs}ms
