@@ -40,6 +40,7 @@ export default function InvestigationBoard({
   onAddClueWithFeedback
 }) {
   const [identityRevealed, setIdentityRevealed] = useState(false);
+  const [identityConfirmed, setIdentityConfirmed] = useState(false);
   const [addingClue, setAddingClue] = useState(false);
   const [newClueText, setNewClueText] = useState('');
   const [traceExpanded, setTraceExpanded] = useState(true);
@@ -49,6 +50,7 @@ export default function InvestigationBoard({
 
   useEffect(() => {
     setIdentityRevealed(false);
+    setIdentityConfirmed(false);
     setAddingClue(false);
     setNewClueText('');
   }, [topUid]);
@@ -378,6 +380,7 @@ export default function InvestigationBoard({
         <section
           data-testid="sealed-identity-card"
           aria-label="Sealed identity top match"
+          className={identityConfirmed && !reducedMotion ? 'sealed-card-confirmed' : ''}
           style={{
             position: 'relative',
             overflow: 'hidden',
@@ -387,8 +390,21 @@ export default function InvestigationBoard({
             padding: '1rem 1.15rem'
           }}
         >
+          {identityConfirmed && !reducedMotion && <span className="sealed-sweep-beam" aria-hidden="true" />}
           <div style={{ display: 'flex', gap: '1rem', alignItems: 'center', flexWrap: 'wrap' }}>
-            <div style={{ position: 'relative', width: '74px', height: '104px', borderRadius: '8px', overflow: 'hidden', flexShrink: 0, background: '#0b0e17' }}>
+            <div
+              className="sealed-poster-flip"
+              style={{
+                position: 'relative',
+                width: '74px',
+                height: '104px',
+                borderRadius: '8px',
+                overflow: 'hidden',
+                flexShrink: 0,
+                background: '#0b0e17',
+                transform: identityConfirmed && !reducedMotion ? 'perspective(600px) rotateY(360deg)' : 'none'
+              }}
+            >
               <img
                 src={topCandidate.posterUrl || LOCAL_POSTER_FALLBACK}
                 alt={identityRevealed ? topCandidate.title : 'Sealed anime cover'}
@@ -421,6 +437,7 @@ export default function InvestigationBoard({
                   data-testid="sealed-confirm-btn"
                   onClick={() => {
                     setIdentityRevealed(true);
+                    setIdentityConfirmed(true);
                     if (onConfirmTop) onConfirmTop(topCandidate);
                   }}
                   className="btn btn-primary"
