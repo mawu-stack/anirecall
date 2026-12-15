@@ -1,5 +1,6 @@
 // pages/index.js
 import React, { useState, useEffect, useRef } from 'react';
+import dynamic from 'next/dynamic';
 import Header from '../components/Header';
 import SearchBar from '../components/SearchBar';
 import ClueManager from '../components/ClueManager';
@@ -22,6 +23,8 @@ import Footer from '../components/Footer';
 import AgentWorkspace from '../components/AgentWorkspace';
 import InvestigationBoard from '../components/InvestigationBoard';
 import { deriveArtworkAccent } from '../lib/artwork-accent';
+
+const AmbientScene3D = dynamic(() => import('../components/AmbientScene3D'), { ssr: false });
 import {
   EMPTY_COLLECTION,
   loadCollectionFromStorage,
@@ -491,7 +494,9 @@ export default function Home() {
   const hasActiveSearch = clues.length > 0 || candidates.length > 0 || excludedIds.length > 0;
 
   return (
-    <div className={`app-container ${reducedMotion ? 'reduced-motion' : ''}`}>
+    <>
+      <AmbientScene3D candidates={candidates} reducedMotion={reducedMotion} />
+      <div className={`app-container ${reducedMotion ? 'reduced-motion' : ''}`} style={{ position: 'relative', zIndex: 1 }}>
       {/* Header & Global Four-Section Navigation */}
       <Header
         activeSection={activeSection}
@@ -1001,5 +1006,6 @@ export default function Home() {
       {/* Global Application Footer with Developer Credits */}
       <Footer />
     </div>
+    </>
   );
 }
