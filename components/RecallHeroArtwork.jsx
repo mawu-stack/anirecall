@@ -90,8 +90,26 @@ function StaticArtworkShowcase({ activeItem, onSelectExample, testId = 'static-a
               aria-pressed={isSelected}
               data-testid={`example-artwork-${item.id}`}
               onClick={() => onSelectExample?.(item)}
-              className={`artwork-preview-item ${isSelected ? 'selected' : ''}`}
+              className={`artwork-preview-item poster-3d-tilt ${isSelected ? 'selected' : ''}`}
+              onPointerMove={(e) => {
+                const r = e.currentTarget.getBoundingClientRect();
+                const nx = (e.clientX - r.left) / Math.max(1, r.width);
+                const ny = (e.clientY - r.top) / Math.max(1, r.height);
+                e.currentTarget.style.setProperty('--rx', `${((0.5 - ny) * 10).toFixed(2)}deg`);
+                e.currentTarget.style.setProperty('--ry', `${((nx - 0.5) * 12).toFixed(2)}deg`);
+                e.currentTarget.style.setProperty('--gx', `${(nx * 100).toFixed(1)}%`);
+                e.currentTarget.style.setProperty('--gy', `${(ny * 100).toFixed(1)}%`);
+                e.currentTarget.style.setProperty('--lift', '-3px');
+                e.currentTarget.style.setProperty('--glare-op', '0.85');
+              }}
+              onPointerLeave={(e) => {
+                e.currentTarget.style.setProperty('--rx', '0deg');
+                e.currentTarget.style.setProperty('--ry', '0deg');
+                e.currentTarget.style.setProperty('--lift', '0px');
+                e.currentTarget.style.setProperty('--glare-op', '0');
+              }}
             >
+              <span className="poster-3d-glare" aria-hidden="true" />
               <div
                 className="poster-frame"
                 style={{ width: '44px', minWidth: '44px', aspectRatio: '3 / 4', borderRadius: '4px' }}
