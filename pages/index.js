@@ -588,6 +588,12 @@ export default function Home() {
                   selectedExample={selectedExample}
                   showClueBuilder={showClueBuilder}
                   onToggleClueBuilder={() => setShowClueBuilder(prev => !prev)}
+                  onDemoRevisionCycle={() => {
+                    const demoQ = 'Girl enters a spirit bathhouse after her parents turn into pigs';
+                    setSelectedExample(null);
+                    setQuery(demoQ);
+                    executeSearch({ customQuery: demoQ, isNewSearch: true });
+                  }}
                 />
 
                 {showClueBuilder && (

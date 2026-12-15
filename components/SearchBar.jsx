@@ -22,7 +22,8 @@ export default function SearchBar({
   onChangeUnifiedMode,
   selectedExample = null,
   onToggleClueBuilder,
-  showClueBuilder = false
+  showClueBuilder = false,
+  onDemoRevisionCycle
 }) {
   const [isMultiline, setIsMultiline] = useState(false);
 
@@ -253,6 +254,21 @@ export default function SearchBar({
               >
                 <SlidersHorizontal size={13} />
                 <span>{showClueBuilder ? 'Hide clue builder' : 'Open visual clue builder'}</span>
+              </button>
+            )}
+
+            {onDemoRevisionCycle && (
+              <button
+                type="button"
+                data-testid="demo-revision-btn"
+                disabled={isLoading}
+                onClick={onDemoRevisionCycle}
+                className="btn btn-ghost"
+                title="Runs a preset vague demo query to show Reviewer rejection and agent revision"
+                style={{ fontSize: '0.76rem', padding: '0.2rem 0.5rem', color: 'var(--accent-orange-bright)' }}
+              >
+                <RotateCcw size={12} />
+                <span>Demo a revision cycle (preset)</span>
               </button>
             )}
           </div>
