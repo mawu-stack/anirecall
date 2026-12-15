@@ -91,6 +91,7 @@ export default function InvestigationBoard({
     >
       {/* Top Status & Honest Source Bar */}
       <div
+        className="case-board-perspective"
         style={{
           background: 'rgba(13, 17, 28, 0.9)',
           border: '1px solid var(--border-subtle)',
@@ -234,24 +235,25 @@ export default function InvestigationBoard({
           </div>
         )}
 
-        {/* Clue Chips */}
+        {/* Clue Chips as Pinned Notes */}
         {clues.length > 0 && (
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem', marginTop: '0.85rem' }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.45rem', marginTop: '0.85rem' }}>
             {clues.slice(0, 10).map((clue, idx) => (
               <span
                 key={clue.id || `chip-${idx}`}
                 data-testid="investigation-clue-chip"
-                className={reducedMotion ? '' : 'fade-in'}
+                className={`case-pinned-note ${reducedMotion ? '' : 'fade-in'}`}
                 style={{
+                  '--note-rot': `${(idx % 2 === 0 ? -1 : 1) * (0.6 + (idx % 3) * 0.4)}deg`,
                   fontSize: '0.74rem',
-                  padding: '0.22rem 0.6rem',
-                  borderRadius: '999px',
-                  background: clue.confidence === 'sure' ? 'rgba(249, 115, 22, 0.14)' : 'rgba(139, 92, 246, 0.14)',
-                  border: `1px solid ${clue.confidence === 'sure' ? 'rgba(249, 115, 22, 0.4)' : 'rgba(139, 92, 246, 0.35)'}`,
+                  padding: '0.24rem 0.65rem',
+                  borderRadius: '8px',
+                  background: clue.confidence === 'sure' ? 'rgba(249, 115, 22, 0.16)' : 'rgba(139, 92, 246, 0.16)',
+                  border: `1px solid ${clue.confidence === 'sure' ? 'rgba(249, 115, 22, 0.45)' : 'rgba(139, 92, 246, 0.4)'}`,
                   color: 'var(--text-primary)'
                 }}
               >
-                <strong style={{ opacity: 0.75, textTransform: 'uppercase', fontSize: '0.64rem', marginRight: '0.3rem' }}>
+                <strong style={{ opacity: 0.78, textTransform: 'uppercase', fontSize: '0.64rem', marginRight: '0.3rem' }}>
                   {clue.category}
                 </strong>
                 {clue.text}
@@ -260,41 +262,82 @@ export default function InvestigationBoard({
           </div>
         )}
 
-        {/* Candidate Confidence Bars */}
+        {/* Glowing Clue-to-Candidate Connector SVG */}
+        {!isLoading && clues.length > 0 && candidates.length > 0 && (
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 600 28"
+            preserveAspectRatio="none"
+            style={{ width: '100%', height: '24px', display: 'block', margin: '0.35rem 0 0.15rem', overflow: 'visible' }}
+          >
+            <defs>
+              <linearGradient id="clueGlowGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                <stop offset="0%" stopColor="#8b5cf6" stopOpacity="0.65" />
+                <stop offset="50%" stopColor="#f97316" stopOpacity="0.8" />
+                <stop offset="100%" stopColor="#34d399" stopOpacity="0.6" />
+              </linearGradient>
+            </defs>
+            {candidates.slice(0, 3).map((_, idx) => {
+              const startX = 60 + idx * 140;
+              const endX = 110 + idx * 185;
+              return (
+                <path
+                  key={`conn-${idx}`}
+                  d={`M ${startX} 2 C ${startX} 16, ${endX} 12, ${endX} 26`}
+                  fill="none"
+                  stroke="url(#clueGlowGrad)"
+                  strokeWidth="1.4"
+                  strokeDasharray="4 3"
+                />
+              );
+            })}
+          </svg>
+        )}
+
+        {/* Candidate Confidence Cards with Depth */}
         {!isLoading && candidates.length > 0 && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', marginTop: '0.9rem' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem', marginTop: '0.35rem' }}>
             {candidates.slice(0, 4).map((cand, idx) => {
               const pct = computeConfidencePct(cand, maxScore);
               return (
                 <div
                   key={cand.uid || idx}
                   data-testid="investigation-candidate-bar"
-                  className={reducedMotion ? '' : 'fade-in'}
-                  style={{
-                    display: 'grid',
-                    gridTemplateColumns: 'minmax(120px, 1fr) 120px 44px',
-                    alignItems: 'center',
-                    gap: '0.65rem',
-                    fontSize: '0.78rem'
-                  }}
+                  className={`case-candidate-depth-card ${reducedMotion ? '' : 'fade-in'}`}
                 >
-                  <span style={{ color: 'var(--text-primary)', fontWeight: idx === 0 ? 700 : 500, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                    #{idx + 1} {cand.title}
-                  </span>
-                  <div style={{ height: '7px', borderRadius: '999px', background: 'rgba(255,255,255,0.08)', overflow: 'hidden' }}>
-                    <div
-                      style={{
-                        width: `${pct}%`,
-                        height: '100%',
-                        borderRadius: '999px',
-                        background: idx === 0 ? 'var(--accent-signal)' : 'var(--accent-violet-light)',
-                        transition: reducedMotion ? 'none' : 'width 320ms ease'
-                      }}
-                    />
+                  <div
+                    style={{
+                      display: 'grid',
+                      gridTemplateColumns: 'minmax(120px, 1fr) 120px 44px',
+                      alignItems: 'center',
+                      gap: '0.65rem',
+                      fontSize: '0.78rem'
+                    }}
+                  >
+                    <span style={{ color: 'var(--text-primary)', fontWeight: idx === 0 ? 700 : 500, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                      #{idx + 1} {cand.title}
+                    </span>
+                    <div style={{ height: '7px', borderRadius: '999px', background: 'rgba(255,255,255,0.08)', overflow: 'hidden' }}>
+                      <div
+                        className="confidence-bar-fill"
+                        style={{
+                          width: `${pct}%`,
+                          height: '100%',
+                          borderRadius: '999px',
+                          background: idx === 0 ? 'var(--accent-signal)' : 'var(--accent-violet-light)',
+                          transition: reducedMotion ? 'none' : 'width 320ms ease'
+                        }}
+                      />
+                    </div>
+                    <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.72rem', color: 'var(--text-muted)', textAlign: 'right' }}>
+                      {pct}%
+                    </span>
                   </div>
-                  <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.72rem', color: 'var(--text-muted)', textAlign: 'right' }}>
-                    {pct}%
-                  </span>
+                  {Array.isArray(cand.matchingClues) && cand.matchingClues.length > 0 && (
+                    <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                      Linked clues: {cand.matchingClues.slice(0, 2).join(' • ')}
+                    </div>
+                  )}
                 </div>
               );
             })}
@@ -308,18 +351,17 @@ export default function InvestigationBoard({
               <div
                 key={`rej-${rej.uid || idx}`}
                 data-testid="investigation-rejected-card"
+                className="case-rejected-fall"
                 style={{
                   display: 'flex',
                   alignItems: 'center',
                   gap: '0.45rem',
                   fontSize: '0.74rem',
                   color: 'var(--text-muted)',
-                  opacity: 0.62,
-                  padding: '0.35rem 0.6rem',
+                  padding: '0.38rem 0.65rem',
                   borderRadius: '8px',
-                  background: 'rgba(239, 68, 68, 0.06)',
-                  border: '1px dashed rgba(239, 68, 68, 0.28)',
-                  transition: reducedMotion ? 'none' : 'opacity 250ms ease'
+                  background: 'rgba(239, 68, 68, 0.08)',
+                  border: '1px dashed rgba(239, 68, 68, 0.32)'
                 }}
               >
                 <AlertCircle size={13} color="var(--danger-text)" />
