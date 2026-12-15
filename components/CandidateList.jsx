@@ -238,11 +238,29 @@ export default function CandidateList({
                   <div className="result-poster-layer" aria-hidden="true" />
                   <button
                     type="button"
-                    className="result-poster-btn"
+                    className="result-poster-btn poster-3d-tilt"
                     onClick={() => setActiveDrawerAnime(cand)}
+                    onPointerMove={(e) => {
+                      const r = e.currentTarget.getBoundingClientRect();
+                      const nx = (e.clientX - r.left) / Math.max(1, r.width);
+                      const ny = (e.clientY - r.top) / Math.max(1, r.height);
+                      e.currentTarget.style.setProperty('--rx', `${((0.5 - ny) * 14).toFixed(2)}deg`);
+                      e.currentTarget.style.setProperty('--ry', `${((nx - 0.5) * 16).toFixed(2)}deg`);
+                      e.currentTarget.style.setProperty('--gx', `${(nx * 100).toFixed(1)}%`);
+                      e.currentTarget.style.setProperty('--gy', `${(ny * 100).toFixed(1)}%`);
+                      e.currentTarget.style.setProperty('--lift', '-5px');
+                      e.currentTarget.style.setProperty('--glare-op', '1');
+                    }}
+                    onPointerLeave={(e) => {
+                      e.currentTarget.style.setProperty('--rx', '0deg');
+                      e.currentTarget.style.setProperty('--ry', '0deg');
+                      e.currentTarget.style.setProperty('--lift', '0px');
+                      e.currentTarget.style.setProperty('--glare-op', '0');
+                    }}
                     title="View full anime details and characters"
                     aria-label={`View full details for ${cand.title}`}
                   >
+                    <span className="poster-3d-glare" aria-hidden="true" />
                     <img
                       src={cand.posterUrl || LOCAL_POSTER_FALLBACK}
                       alt={`Poster artwork for ${cand.title}`}
