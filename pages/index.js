@@ -19,6 +19,7 @@ import AgentActivity from '../components/AgentActivity';
 import DiscoverHub from '../components/DiscoverHub';
 import FragmentToFocus from '../components/FragmentToFocus';
 import Footer from '../components/Footer';
+import AgentWorkspace from '../components/AgentWorkspace';
 import { deriveArtworkAccent } from '../lib/artwork-accent';
 import {
   EMPTY_COLLECTION,
@@ -49,6 +50,8 @@ export default function Home() {
   const [collaborationTrace, setCollaborationTrace] = useState(null);
   const [searchSessionId, setSearchSessionId] = useState(0);
   const [isLoading, setIsLoading] = useState(false);
+  const [recallCancelled, setRecallCancelled] = useState(false);
+  const [recallAccepted, setRecallAccepted] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
 
   // Modals & sub-flows
@@ -59,6 +62,7 @@ export default function Home() {
   const [showSimilarVibes, setShowSimilarVibes] = useState(false);
   const [collection, setCollection] = useState(EMPTY_COLLECTION);
   const [challengeSelectedAnime, setChallengeSelectedAnime] = useState([]);
+  const [recommendLikedAnime, setRecommendLikedAnime] = useState([]);
   const [practiceMissedQueue, setPracticeMissedQueue] = useState([]);
   const [reducedMotion, setReducedMotion] = useState(false);
   const [showFragmentFocus, setShowFragmentFocus] = useState(true);
@@ -297,6 +301,15 @@ export default function Home() {
     }
   };
 
+  const handleCancelRecall = () => {
+    activeRequestIdRef.current += 1;
+    if (activeAbortControllerRef.current) {
+      activeAbortControllerRef.current.abort();
+    }
+    setIsLoading(false);
+    setRecallCancelled(true);
+  };
+
   /**
    * Main agent search execution with race condition protection.
    */
@@ -325,6 +338,8 @@ export default function Home() {
     activeAbortControllerRef.current = controller;
 
     setIsLoading(true);
+    setRecallCancelled(false);
+    setRecallAccepted(false);
     setErrorMessage('');
     if (isNewSearch) {
       setCollaborationTrace(null);
@@ -662,8 +677,8 @@ export default function Home() {
             </div>
           )}
 
-          {/* Desktop Two-Column Layout (Shown during active search or loading) */}
-          {(hasActiveSearch || isLoading) && (
+          {/* Desktop Two-Column Layout (Shown during active search, loading, or cancellation) */}
+          {(hasActiveSearch || isLoading || recallCancelled) && (
             <div className="main-workspace">
             {/* Left Column: Clue Management & Agent Conversation */}
             <section aria-label="Memory Clues and Follow-up Questions">
@@ -731,10 +746,33 @@ export default function Home() {
                   onSkip={() => setShowFragmentFocus(false)}
                 />
               )}
-              <AgentActivity
+              <AgentWorkspace
+                testId="recall-agent-workspace"
+                taskTitle="Investigate This Memory"
+                taskDescription={reasoningSummary || 'Interpreter extracts clues, Researcher queries the catalog, and Reviewer verifies evidence before accepting.'}
+                constraintsSummary={`${searchMode === 'title' ? 'Exact Title' : 'Story'} • ${clues.length} clue(s) • ${excludedIds.length} excluded`}
+                status={
+                  isLoading
+                    ? 'running'
+                    : recallCancelled
+                    ? 'cancelled'
+                    : errorMessage
+                    ? 'failed'
+                    : candidates.length === 0 && hasActiveSearch
+                    ? 'unresolved'
+                    : hasActiveSearch
+                    ? 'completed'
+                    : 'idle'
+                }
+                activeStageLabel="Interpreting clues, searching catalog & reviewing evidence"
                 trace={collaborationTrace}
-                hasActiveSearch={hasActiveSearch}
-                isLoading={isLoading}
+                accepted={recallAccepted}
+                startLabel="Investigate this memory"
+                onStart={() => executeSearch({ isNewSearch: clues.length === 0 })}
+                onCancel={handleCancelRecall}
+                onEditConstraints={() => setShowClueBuilder(true)}
+                onAccept={() => setRecallAccepted(true)}
+                onRetry={() => executeSearch({ isRefinement: clues.length > 0 })}
               />
               <CandidateList
                 candidates={candidates}
@@ -820,6 +858,7 @@ export default function Home() {
           onAddToChallengePool={(anime) => {
             setChallengeSelectedAnime(prev => [...(prev || []).filter(x => x.title !== anime.title), anime]);
           }}
+          initialLikedAnime={recommendLikedAnime}
           reducedMotion={reducedMotion}
           animeIKnowUids={(collection.animeIKnow || []).map(x => getAnimeUid(x.anime))}
           savedForLaterUids={(collection.savedForLater || []).map(x => getAnimeUid(x.anime))}
@@ -857,6 +896,10 @@ export default function Home() {
           onRestoreItem={restoreCollectionItem}
           onClearAll={clearCollectionBucket}
           onPlayAnimePool={handlePlayFromAnime}
+          onRecommendFromSelected={(items) => {
+            setRecommendLikedAnime(items || []);
+            navigateToSection('discover');
+          }}
           onPracticeMissed={handlePracticeMissedFromCollection}
           onSaveToLater={handleSaveToLater}
           onAddToAnimeIKnow={handleAddToAnimeIKnow}

@@ -48,6 +48,10 @@ export default async function handler(req, res) {
       return res.status(400).json({ error: 'excludedIds must be an array.' });
     }
 
+    const controller = new AbortController();
+    const onClose = () => controller.abort();
+    req.on?.('close', onClose);
+
     // Execute the agent pipeline
     const agentResult = await runRecallAgent({
       query: query.trim(),
@@ -57,8 +61,10 @@ export default async function handler(req, res) {
       mode,
       answeredCategories: Array.isArray(answeredCategories) ? answeredCategories : [],
       previousQuestions: Array.isArray(previousQuestions) ? previousQuestions : [],
-      isRefinement: Boolean(isRefinement)
+      isRefinement: Boolean(isRefinement),
+      signal: controller.signal
     });
+    req.off?.('close', onClose);
 
     return res.status(200).json({
       success: true,
