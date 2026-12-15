@@ -3,6 +3,7 @@
 // Sealed Identity Reveal (Confirm / Reject / Add a clue), and honest source labels.
 
 import React, { useState, useEffect } from 'react';
+import dynamic from 'next/dynamic';
 import {
   Check,
   X,
@@ -16,6 +17,8 @@ import {
   AlertCircle
 } from 'lucide-react';
 import { LOCAL_POSTER_FALLBACK, handleImageFallback } from '../lib/image-fallback';
+
+const AgentLoop3D = dynamic(() => import('./AgentLoop3D'), { ssr: false });
 
 function computeConfidencePct(cand, maxScore) {
   if (!cand) return 0;
@@ -173,6 +176,16 @@ export default function InvestigationBoard({
             )}
           </div>
         </div>
+
+        {/* Real-time 3D view of the agent loop (falls back to the 2D orbs below) */}
+        <AgentLoop3D
+          activeAgent={activeAgentName}
+          ran={['Interpreter', 'Searcher', 'Reviewer'].filter(a => Array.isArray(trace) && trace.some(t => t.agent === a))}
+          isLoading={isLoading}
+          hasHandoff={hasHandoff}
+          revising={revisionRounds > 0 || rejectionCount > 0}
+          reducedMotion={reducedMotion}
+        />
 
         {/* Agent Orbs & Handoff Spark driven by trace */}
         <div className="agent-orbs-track" data-testid="agent-orbs-track" aria-label="Agent pipeline activity">

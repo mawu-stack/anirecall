@@ -126,6 +126,29 @@ async function runUnitTests() {
 
   console.log('\n-----------------------------------------------------');
 
+  // Test 5b: Character finder must not return unrelated characters
+  console.log('Test 5b: Character relevance threshold (no substring false positives)');
+  {
+    const realFetch = globalThis.fetch;
+    globalThis.fetch = async () => { throw new Error('offline for deterministic test'); };
+    try {
+      const none = await searchCharacters('electric yellow rat');
+      assert(none.length === 0, `No unrelated characters for "electric yellow rat" (Got: ${none.map(c => c.name).join(', ') || 'none'})`);
+      const rat = await searchCharacters('rat');
+      assert(!rat.some(c => /strategist/i.test(c.alias || '')), 'Token "rat" does not match inside "Strategist"');
+      const real = await searchCharacters('caped baldy');
+      assert(real.length > 0 && /saitama/i.test(real[0].name), `A real match still works (Got: ${real[0]?.name})`);
+      const kan = await searchCharacters('white hair eyepatch centipede torture');
+      assert(kan.some(c => /kaneki/i.test(c.name)), 'Kaneki still found for his trait description');
+    } catch (err) {
+      assert(false, `Test 5b failed with error: ${err.message}`);
+    } finally {
+      globalThis.fetch = realFetch;
+    }
+  }
+
+  console.log('\n-----------------------------------------------------');
+
   // Test 6: No-Match Case
   console.log('Test 6: No-Match / Obscure Case');
   try {
