@@ -1,0 +1,658 @@
+﻿
+> anirecall@1.0.0 test:unit
+> node scripts/run-unit-tests.js
+
+=====================================================
+       ANIRECALL UNIT & FIXTURE TEST SUITE           
+=====================================================
+
+Test 1: Recognizable Plot Description (Steins;Gate)
+  ✓ PASS: Found at least one candidate
+  ✓ PASS: Top candidate is Steins;Gate (Got: Steins;Gate)
+  ✓ PASS: Match tier is 'Strong match' (Got: Strong match)
+  ✓ PASS: Extracted scene clue
+    Matching clues: Matches: "Sci-Fi / Time Travel"; Matches: "Scientist in white lab coat"; Matches: "Putting green bananas in modified microwave to turn them into gel"
+
+-----------------------------------------------------
+Test 2: Ambiguous Description Requiring a Follow-Up Question
+  ✓ PASS: Retrieved multiple candidates for ambiguous query (3 candidates)
+  ✓ PASS: Follow-up discriminating question was generated
+  ✓ PASS: Question has quick-answer options (Around 2006, Around 2016, Neither, I don't remember)
+    Question asked: "Do you remember if it aired around 2006 (Death Note) or around 2016 (Erased)?"
+
+-----------------------------------------------------
+Test 3: Uncertain ("maybe") Clue Handling as Soft Preference
+  ✓ PASS: Found candidate despite date uncertainty
+  ✓ PASS: Correctly identified Bunny Girl Senpai despite uncertain year (Got: Seishun Buta Yarou wa Bunny Girl Senpai no Yume wo Minai (Rascal Does Not Dream of Bunny Girl Senpai))
+  ✓ PASS: Year clue was marked with "maybe" confidence
+
+-----------------------------------------------------
+Test 4: Candidate Rejection ("That's not it") & Exclusion
+  ✓ PASS: Excluded candidate Death Note (UID: mal:1535) is absent from refined pool
+  ✓ PASS: Next alternative candidate was promoted
+
+-----------------------------------------------------
+Test 5: Character Finder Mode (Appearance & Traits)
+  ✓ PASS: Found matching characters (77)
+  ✓ PASS: Matched Ken Kaneki / Tokyo Ghoul (Found: Ken Kaneki)
+  ✓ PASS: Verified anime association is Tokyo Ghoul (Got: Tokyo Ghoul)
+
+-----------------------------------------------------
+Test 6: No-Match / Obscure Case
+  ✓ PASS: Returned 0 candidates for ungrounded nonsense query (Got: 0)
+  ✓ PASS: Honest reasoning summary stating no grounded records match
+
+-----------------------------------------------------
+Test 7: Watched Year vs Release Year Distinction
+  ✓ PASS: Extracted watched_year clue: "Watched around 2021"
+  ✓ PASS: Extracted release_year clue: "Released in the 1990s"
+  ✓ PASS: Matched Neon Genesis Evangelion (Got: Neon Genesis Evangelion)
+
+-----------------------------------------------------
+Test 8: Incorrect "Sure" Clue (Flags Conflict, Surfaces Candidate)
+  ✓ PASS: Surfaces Death Note despite incorrect year
+  ✓ PASS: Top candidate is Death Note (Got: Death Note)
+  ✓ PASS: Conflicting clue is explicitly flagged for user correction
+  ✓ PASS: Not marked Strong match due to conflicting year
+    Flagged conflict: Year discrepancy: Released in 2006, but clue noted Released around 2024
+
+-----------------------------------------------------
+Test 9: Missing Credentials Graceful Handling
+  ✓ PASS: Accurately reports isDemoMode=true when running offline/fixture mode
+  ✓ PASS: Correctly identified Spirited Away (Got: Spirited Away)
+  ✓ PASS: Reasoning summary includes honest disclosure of curated fixture mode
+
+-----------------------------------------------------
+Test 10: Non-Repeating Follow-Up Questions
+  ✓ PASS: Generated first discriminating question
+  ✓ PASS: Resolved ambiguity after first answer without needing repeat question
+
+-----------------------------------------------------
+Test 11: End-to-End Interaction Sequence
+  ✓ PASS: Step 1: Retrieved initial candidates
+  ✓ PASS: Step 2: Refined to Death Note after answer
+  ✓ PASS: Step 3: Rejected candidate remains excluded
+
+-----------------------------------------------------
+Test 12: In-Memory Caching & Throttling Resilience
+  ✓ PASS: Subsequent query returned from in-memory cache in 0ms (< 50ms)
+
+-----------------------------------------------------
+Test 13: Grounding Accuracy — Atomic Clue Matching & Elimination of False Positives
+  ✓ PASS: Vinland Saga is NOT marked as matching the Naruto description
+  ✓ PASS: Demon Slayer is NOT marked as matching the Naruto description
+  ✓ PASS: Top candidate correctly identified as Naruto (Got: Naruto)
+
+-----------------------------------------------------
+Test 14: Dedicated Exact Title Search Mode
+  ✓ PASS: Found anime via exact title search
+  ✓ PASS: Top result is Cowboy Bebop (Got: Cowboy Bebop)
+  ✓ PASS: Exact title received high match boost (Score: 65)
+  ✓ PASS: Did not treat title as scene clues in title mode
+
+-----------------------------------------------------
+Test 15: Clue Persistence — Does Not Resurrect Deleted Clues on Refinement
+  ✓ PASS: Extracted 3 clues initially
+  ✓ PASS: Refinement preserved curated clue set count (1)
+  ✓ PASS: Deleted clue "Scientist in white lab coat" was not resurrected
+
+-----------------------------------------------------
+Test 16: Namespaced Catalog IDs & Collision Prevention
+  ✓ PASS: Retrieved catalog entries
+  ✓ PASS: Candidate has namespaced uid: "mal:9253"
+  ✓ PASS: UID uses proper namespace prefix (mal:9253)
+
+-----------------------------------------------------
+Test 17: Cross-Provider ID Collision Regression (MAL vs AniList with identical numeric ID 1535)
+  ✓ PASS: Both anime sharing numeric ID 1535 retained in candidate pool (Count: 2)
+  ✓ PASS: Both distinct titles preserved in pool without collision
+  ✓ PASS: Only 1 candidate remains after excluding mal:1535
+  ✓ PASS: Excluding mal:1535 did NOT exclude anilist:1535 (Remaining: Sayonara Zetsubou Sensei)
+  ✓ PASS: Only 1 candidate remains after excluding anilist:1535
+  ✓ PASS: Excluding anilist:1535 did NOT exclude mal:1535 (Remaining: Death Note)
+  ✓ PASS: Both evaluations preserve separate namespaced UIDs
+  ✓ PASS: Comparison correctly evaluates two separate anime with the same numeric ID
+  ✓ PASS: Saved history retains both anime sharing ID 1535 without collision (Count: 2)
+
+-----------------------------------------------------
+Test 18: Strict Provider Status Attribution
+  ✓ PASS: Exact title mode sets providerStatus to 'exact_title_lookup' (Got: exact_title_lookup)
+  ✓ PASS: Exact title mode marks isDemoMode=true (no false AI claim)
+  ✓ PASS: Refinement without query sets providerStatus to 'refinement_curated' (Got: refinement_curated)
+  ✓ PASS: Refinement without LLM marks isDemoMode=true
+  ✓ PASS: Without API key, reports providerStatus 'missing_credentials' (Got: missing_credentials)
+  ✓ PASS: Without API key, marks isDemoMode=true
+
+-----------------------------------------------------
+Test 19: Walrus Taxi Driver Mystery (Odd Taxi Discovery & Atomic Clue Extraction)
+  ✓ PASS: Surfaced candidates for Odd Taxi query (Count: 2)
+  ✓ PASS: Top candidate is Odd Taxi (Got: Odd Taxi)
+  ✓ PASS: Match tier is valid (Got: Strong match)
+  ✓ PASS: Extracted atomic structured clues across multiple categories (Categories: genre, setting, character, scene)
+  ✓ PASS: Extracted multiple atomic clues rather than single sentence dump (Clue count: 4)
+    Extracted clues: [genre] Psychological / Mystery; [setting] City populated by anthropomorphic animals; [character] Walrus taxi driver; [scene] Taxi driver caught up in a missing girl mystery
+
+-----------------------------------------------------
+Test 20: Grounded Evidence Quality — Synopsis Absences Categorized as Unverified, NOT Conflicted
+  ✓ PASS: Supported clue is in matchingClues
+  ✓ PASS: Unmentioned detail is classified as unverified
+  ✓ PASS: Unmentioned detail is NOT classified as a conflict
+  ✓ PASS: Genuine chronological/year discrepancy is correctly flagged as conflict
+
+-----------------------------------------------------
+Test 21: Server Diagnostics Object & Model Attribution
+  ✓ PASS: runRecallAgent returns geminiDiagnostics object
+  ✓ PASS: geminiDiagnostics includes boolean hasKey
+  ✓ PASS: geminiDiagnostics includes activeModel (Got: gemini-flash-lite-latest)
+  ✓ PASS: geminiDiagnostics includes sanitized errorCode (Got: MISSING_KEY)
+
+-----------------------------------------------------
+Test 22: Model Modality Compatibility Filtering & Historical Setting vs Release Date Distinction
+  ✓ PASS: gemini-flash-lite-latest is recognized as text/JSON compatible
+  ✓ PASS: gemini-flash-latest is recognized as text/JSON compatible
+  ✓ PASS: gemini-pro-latest is recognized as text/JSON compatible
+  ✓ PASS: gemini-2.5-flash is excluded as deprecated/unavailable for new keys
+  ✓ PASS: gemini-2.5-pro is excluded as deprecated/unavailable for new keys
+  ✓ PASS: gemini-2.5-flash-preview-tts is excluded (TTS modality)
+  ✓ PASS: gemini-2.5-pro-preview-tts is excluded (TTS modality)
+  ✓ PASS: imagen model is excluded (image generation modality)
+  ✓ PASS: realtime/live model is excluded
+  ✓ PASS: Incompatible model error is classified as INCOMPATIBLE_MODEL_MODALITY
+  ✓ PASS: Extracted setting clue: "Train called the Flying Pussyfoot"
+  ✓ PASS: Setting clue correctly captures setting element
+  ✓ PASS: Did NOT extract 1930s as release year (properly distinguished story setting from release date)
+  ✓ PASS: Extracted release year with explicit wording: "Released around 2006"
+  ✓ PASS: Release year correctly identified as 2006
+
+-----------------------------------------------------
+Test 23: Mocked Multi-Agent Loop — Initial Results Accepted (Round 1)
+  ✓ PASS: providerStatus is ai_success (Got: ai_success)
+  ✓ PASS: executionMode is multi_agent_ai
+  ✓ PASS: Stopped after 1 round (Got: 1)
+  ✓ PASS: stopReason is accepted (Got: accepted)
+  ✓ PASS: Top candidate is anilist:7701 (Baccano!)
+
+-----------------------------------------------------
+Test 24: Mocked Multi-Agent Loop — Critique Causes Changed Search & Second Review
+  ✓ PASS: Completed 2 rounds (Got: 2)
+  ✓ PASS: stopReason is accepted (Got: accepted)
+  ✓ PASS: Revision round executed changed search for Baccano!
+  ✓ PASS: Top candidate updated to Baccano! (Got: Baccano!)
+  ✓ PASS: Trace recorded Round 1 Reviewer event
+  ✓ PASS: Trace recorded Round 2 Researcher revision
+  ✓ PASS: Trace recorded Round 2 Reviewer event
+
+-----------------------------------------------------
+Test 25: Mocked Multi-Agent Loop — Revision Unsuccessful & Stops at Round Limit
+  ✓ PASS: Stopped at max 4 rounds / 3 revisions (Got: 4)
+  ✓ PASS: stopReason is round_limit_reached (Got: round_limit_reached)
+  ✓ PASS: Labeled low confidence after max revisions (Got: low confidence)
+  ✓ PASS: Returned 0 candidates
+
+-----------------------------------------------------
+Test 26: Repeated Identical Query Is Blocked
+  ✓ PASS: searchAnime called only once for duplicate query "Baccano!" (Count: 1)
+  ✓ PASS: Trace recorded blocked_duplicate_search event
+
+-----------------------------------------------------
+Test 27: Invalid Reviewer Output & Anti-Promotion Safeguard
+  ✓ PASS: Handled malformed Reviewer JSON safely without crashing
+  ✓ PASS: Safeguard prevented unsupported candidate from being promoted
+  ✓ PASS: Safeguard overrode false accept (stopReason: insufficient_evidence)
+
+-----------------------------------------------------
+Test 28: Rate Limit, Deadline Expiration & Missing Credentials Recovery
+  ✓ PASS: Rate limit reported honestly (Got: rate_limited)
+  ✓ PASS: Rate-limited executionMode is fallback
+  ✓ PASS: stopReason is rate_limited (Got: rate_limited)
+  ✓ PASS: Deadline expiration stopped loop (Got: deadline_exceeded)
+  ✓ PASS: Missing credentials reported honestly
+  ✓ PASS: Missing credentials executionMode is fallback
+  ✓ PASS: isDemoMode is true without credentials
+
+-----------------------------------------------------
+Test 29: Concurrent Requests Keep Independent Traces
+  ✓ PASS: Trace A isolated from Trace B
+  ✓ PASS: Trace B isolated from Trace A
+  ✓ PASS: Concurrent candidates remained independent
+
+-----------------------------------------------------
+Test 30: Exact-Title Execution Mode Labeling
+  ✓ PASS: Exact title executionMode is direct_catalog_lookup (Got: direct_catalog_lookup)
+  ✓ PASS: Exact title stopReason is exact_title_lookup (Got: exact_title_lookup)
+
+-----------------------------------------------------
+Test 31: Reviewer Safeguard — Synopsis Absence Is Unverified, Not Proven Absent/Contradicted
+  ✓ PASS: Recorded Round 1 Reviewer event
+  ✓ PASS: Normalized absence phrasing to unverified (Got: decision=revise; 91 Days has no verified mention of alchemists and leaves unverified the clue.)
+  ✓ PASS: Feedback explicitly frames missing synopsis detail as unverified
+
+-----------------------------------------------------
+Test 32: Unresolved Reviewer Outcome & Verified Follow-Up Options ("Neither")
+  ✓ PASS: Stopped at round_limit_reached
+  ✓ PASS: Summary marks round-limit result as unresolved (Got: Reached the maximum revision round with unresolved verification for "Death Note" (not Reviewer-approved). Please review the evidence excerpts or answer a clarifying question. Evaluated with live Google Gemini and catalog API grounding.)
+  ✓ PASS: Follow-up question includes "Neither" option
+  ✓ PASS: Follow-up question includes "I don't remember" option
+
+-----------------------------------------------------
+Test 33: Game Security — Answer Matching, Aliases, Typos & Shared-Name Disambiguation
+  ✓ PASS: Accepts exact character name
+  ✓ PASS: Accepts verified alias
+  ✓ PASS: Accepts bounded 1-char typo
+  ✓ PASS: Rejects incorrect character guess
+  ✓ PASS: Disambiguates shared single name "Hinata"
+
+-----------------------------------------------------
+Test 34: Secure Round Tokens — No Leakage, Tampering & Expiration Checks
+  ✓ PASS: Round token is opaque and encrypted
+  ✓ PASS: Only initial hint is exposed before reveal
+  ✓ PASS: Public payload does not expose answer field
+  ✓ PASS: Rejects tampered roundToken
+  ✓ PASS: Rejects expired roundToken with HTTP 410
+
+-----------------------------------------------------
+Test 35: Hint Scoring, Repeated Hint Requests & Multiple Choice Penalty
+  ✓ PASS: Unlocks 2nd hint
+  ✓ PASS: Repeated hint request does not over-increment hintsRevealed
+  ✓ PASS: Returns 4 multiple-choice options including answer
+  ✓ PASS: Tracks wrong attempt
+  ✓ PASS: Server computes exact score 55 (Got: 55)
+
+-----------------------------------------------------
+Test 36: Game Agent Collaboration — Curator Rejection, Revision, Post-Revision AI Verification & Summary Labels
+  ✓ PASS: Game Curator performed at most 1 revision
+  ✓ PASS: AI Evidence Verifier ran on both initial and revised clues (Got 2 calls)
+  ✓ PASS: Revised clues approved by AI Evidence Verifier (Got: revised_and_ai_verified)
+  ✓ PASS: Accurate AI-verified summary label (Got: AI-curated • AI Evidence Verifier approved)
+  ✓ PASS: Friendly outcome label (Got: Revised and approved by AI Evidence Verifier)
+  ✓ PASS: Deterministic check blocks answer leakage in hints
+  ✓ PASS: Post-revision AI Verifier ran and rejected (Got 2 calls)
+  ✓ PASS: Rejected revision fell back to static_verified (Got: static_verified)
+  ✓ PASS: Outcome is discarded_fallback (Got: discarded_fallback)
+  ✓ PASS: Friendly fallback summary for rejected revision
+  ✓ PASS: Timed-out post-revision verifier fell back to static_verified (Got: static_verified)
+  ✓ PASS: Outcome is verifier_unavailable_fallback (Got: verifier_unavailable_fallback)
+  ✓ PASS: No AI approval claimed when verifier timed out
+  ✓ PASS: Deterministic-only summary avoids AI Verifier claim (Got: AI-curated • Deterministic checks passed)
+  ✓ PASS: Outcome label uses friendly wording without underscores (Got: Revised and passed deterministic checks)
+
+-----------------------------------------------------
+Test 37: Deep Cut Offline Limitation & Missing Credentials Fallback
+  ✓ PASS: Honestly reports Core Fan unavailable when live AniList supporting data is unreachable
+  ✓ PASS: Explains Core Fan data limitation
+  ✓ PASS: Labels offline challenge honestly as static_verified
+
+-----------------------------------------------------
+Test 38: Round Token Replay Protection & No Post-Reveal Score Awards
+  ✓ PASS: Explicitly labels scoringIntegrity as casual_stateless_replayable
+  ✓ PASS: Hint action advances round token
+  ✓ PASS: Rejects replayed stale tokenV1 (Got status: 409)
+  ✓ PASS: Revealed round marks correct=false and awards 0 pts
+  ✓ PASS: Blocks guess after round has been revealed/completed
+
+-----------------------------------------------------
+Test 39: Strict GAME_TOKEN_SECRET Requirement in Production
+  ✓ PASS: Returns unavailable=true in production when GAME_TOKEN_SECRET is missing
+  ✓ PASS: Reports missing_game_token_secret honestly without falling back to GEMINI_API_KEY
+  ✓ PASS: Rejects challenge actions with HTTP 503 when GAME_TOKEN_SECRET is missing in production
+
+-----------------------------------------------------
+Test 40: Evidence Verifier Receives Source Evidence
+  ✓ PASS: Evidence Verifier prompt includes supplied Source Evidence
+Test 41: Guessing Clarity, SPY×FAMILY Aliases & Right-Anime/Wrong-Character
+  ✓ PASS: Explicit SPY×FAMILY / Spy x Family / Spy Family equivalent aliases match
+  ✓ PASS: Conservative matching does not globally strip arbitrary words
+  ✓ PASS: Does not over-broadly match unrelated short acronyms without verified alias
+  ✓ PASS: Character round displays "Name this character"
+  ✓ PASS: Character round uses "Enter character name..." placeholder
+  ✓ PASS: Detects right anime on character round
+  ✓ PASS: Returns exact prompt: "Right anime! Now name the character."
+  ✓ PASS: Does not consume an attempt or deduct points for right anime
+
+-----------------------------------------------------
+Test 42: Selected Anime Pool Enforcement, Repeat Prevention & Adaptive Difficulty
+  ✓ PASS: Enforces selected anime pool strictly
+  ✓ PASS: Reports poolExhausted when unplayed questions run out
+  ✓ PASS: Allows repeat when user explicitly grants allowRepeat=true
+  ✓ PASS: Reports insufficientPool when selected anime lacks verified character questions
+  ✓ PASS: Adaptive difficulty resolves low accuracy to casual
+  ✓ PASS: Adaptive difficulty resolves mid accuracy to fan
+  ✓ PASS: Adaptive difficulty resolves high accuracy to core_fan
+
+-----------------------------------------------------
+Test 43: Collection LocalStorage Migration, Corrupt Handling & External Resources Provenance
+  ✓ PASS: Migrates legacy anirecall_history into foundAnime
+  ✓ PASS: Handles corrupt localStorage JSON gracefully
+  ✓ PASS: Adds anime to Anime I Know bucket
+  ✓ PASS: Includes verified AnimeFillerList link for Naruto
+  ✓ PASS: Does not invent filler or streaming URLs when unverified
+Test 44: Small-Pool Validation, Pool Completed Breakdown & Readable Formatting
+  ✓ PASS: Exhausted character pool returns poolExhausted=true
+  ✓ PASS: Distinguishes playedThisSessionCount=1 (Got: 1)
+  ✓ PASS: Distinguishes playedEarlierCount>=1 (Got: 4)
+  ✓ PASS: Readable limitationNote does not expose raw pool_exhausted code
+  ✓ PASS: Preparation mode label is "Pool Completed" (Got: Pool Completed)
+  ✓ PASS: Outcome label uses readable wording without underscores (Got: Pool completed (all distinct questions played))
+  ✓ PASS: Does not silently expand selected anime pool when includeRelated=false
+  ✓ PASS: Exact missed-entity practice retrieves char:kurisu makise:steins gate
+  ✓ PASS: Reports exactEntityUnavailable when exact missed entity is missing
+Test 45: Music Search Query Song/Artist Extraction & Missing Theme / Provider Failure Handling
+  ✓ PASS: YouTube search query includes song & artist: "Hacking to the Gate Kanako Itou Steins;Gate"
+  ✓ PASS: Missing theme data handled gracefully
+  ✓ PASS: Includes honest unavailable note when theme metadata is missing
+
+-----------------------------------------------------
+Test 46: Visual Familiarity Soft Cue & Discriminating Strong-Match Gate
+  ✓ PASS: Visual familiarity + genre/year alone is not Strong match (Got: Possible match)
+  ✓ PASS: Explicitly notes poster familiarity is not scene proof
+  ✓ PASS: Discriminating scene clue + year promotes to Strong match (Got: Strong match)
+
+-----------------------------------------------------
+Test 47: Visual Familiarity Affinity Does Not Stack Duplicate Boosts
+  ✓ PASS: Repeated visual_similarity clues do not stack score boosts (Single: 3, Repeated: 3)
+
+-----------------------------------------------------
+Test 48: Pre-Reveal Character Bio Leakage Prevention & Markdown Normalization
+  ✓ PASS: Markdown & spoiler tags normalized safely: "Height: 151 cm (4'11") Combat Style: Insect Breathing. Shinobu is a demon slayer and the Insect Pillar of the Demon Killing Corps."
+  ✓ PASS: Detects given-name leakage
+  ✓ PASS: Detects romanization variant leakage (Kocho/Kochou)
+  ✓ PASS: Word-boundary guard avoids false positive on substring "using" for short name "Sin"
+  ✓ PASS: Static character question passes deterministic leakage check (issues: )
+  ✓ PASS: All pre-reveal hints are free of name leakage, raw markdown, and URLs
+  ✓ PASS: Post-reveal explanation stays readable and normalized
+
+-----------------------------------------------------
+Test 49: Spoiler Content Removal & Policy Separation in normalizeCatalogText
+  ✓ PASS: Removes enclosed content when spoilers are disabled
+  ✓ PASS: Normalized text omits hidden spoiler content (Got: "Public bio. Visible suffix.")
+  ✓ PASS: Preserves spoiler content when allowSpoilers is true
+
+-----------------------------------------------------
+Test 50: Phase 4 Music Parsing, Mocked Retrieval States, Caching & Deduplication
+  ✓ PASS: Parses standard Jikan OP string cleanly
+  ✓ PASS: Preserves raw string verbatim when uncertain
+  ✓ PASS: Search query combines song + artist + anime (Got: "Tank! The Seatbelts Cowboy Bebop")
+  ✓ PASS: Missing MAL ID returns missing_id (Got: missing_id)
+  ✓ PASS: Timeout returns timeout status (Got: timeout)
+  ✓ PASS: 503 returns provider_error without being poisoned by prior timeout (Got: provider_error)
+  ✓ PASS: 429 returns rate_limited (Got: rate_limited)
+  ✓ PASS: Concurrent in-flight requests deduplicated to 1 fetch (Calls: 1)
+  ✓ PASS: Both concurrent callers receive parsed themes
+  ✓ PASS: Subsequent lookup serves from cache without extra fetch
+  ✓ PASS: Genuinely empty Jikan 200 returns empty status
+  ✓ PASS: Aborted caller A rejects with AbortError (Got: AbortError)
+  ✓ PASS: Active caller B still resolves shared in-flight request
+
+-----------------------------------------------------
+Test 51: Allowlisted Cover Endpoint URL Validation
+  ✓ PASS: Permits AniList CDN cover path
+  ✓ PASS: Permits MAL CDN cover path
+  ✓ PASS: Rejects non-HTTPS URL
+  ✓ PASS: Rejects non-allowlisted host
+  ✓ PASS: Rejects localhost/IP URL
+  ✓ PASS: Rejects non-cover path on AniList host
+  ✓ PASS: Rejects embedded credentials
+  ✓ PASS: Rejects unexpected port
+
+-----------------------------------------------------
+Test 52: Cover Endpoint Streaming, Redirect, MIME & Timeout Hardening
+  ✓ PASS: Rejects 3xx redirect (Got: 502)
+  ✓ PASS: Rejects image/svg+xml (Got: 415)
+  ✓ PASS: Rejects text/html (Got: 415)
+  ✓ PASS: Rejects chunked oversized body without Content-Length (Got: 413)
+  ✓ PASS: Times out slow streaming body (Got: 504)
+  ✓ PASS: Valid raster image passes cleanly
+
+-----------------------------------------------------
+Test 53: Challenge Session Preparation Agent — Revision, Cancellation & Zero Leakage
+  ✓ PASS: Curator revised once after Verifier rejection (Calls: 2)
+  ✓ PASS: Accepted revised round tok-2
+  ✓ PASS: Execution mode is multi_agent_ai
+  ✓ PASS: Challenge preparation trace never leaks upcoming answers
+  ✓ PASS: Cancelled preparation stops immediately with stopReason=cancelled
+
+-----------------------------------------------------
+Test 54: Recommendation Agent — Revision, Exclusions, Duplicate Prevention & Cancellation
+  ✓ PASS: Excludes already-liked and disliked titles
+  ✓ PASS: Revision query surfaced Psycho-Pass
+  ✓ PASS: Blocked duplicate search query
+  ✓ PASS: Recorded revision after reviewer feedback
+  ✓ PASS: Completed 2 rounds
+  ✓ PASS: Recommendation cancellation stops cleanly
+
+--- SAMPLE SANITIZED MOCKED REVISION TRACE ---
+{
+  "executionMode": "multi_agent_ai",
+  "stopReason": "accepted",
+  "roundsCompleted": 2,
+  "totalSearchCalls": 4,
+  "totalDetailCalls": 2,
+  "totalDurationMs": 0,
+  "reviewerDecision": "accept",
+  "events": [
+    {
+      "eventId": "evt-1",
+      "role": "interpreter",
+      "round": 0,
+      "action": "extract_clues",
+      "toolName": "extractCluesTool",
+      "inputSummary": "Query (85 chars), refinement=false",
+      "outputSummary": "Extracted 2 clues (ai_success)",
+      "evidenceRefs": [
+        "character:Immortal gangsters and alchemists",
+        "scene:Flying Pussyfoot train"
+      ],
+      "durationMs": 0,
+      "executionMode": "multi_agent_ai",
+      "stopReason": null
+    },
+    {
+      "eventId": "evt-2",
+      "role": "researcher",
+      "round": 1,
+      "action": "propose_searches",
+      "toolName": "generateCandidateTitles",
+      "inputSummary": "Clues=2, mode=story",
+      "outputSummary": "Proposed 1 title(s) and 3 search query(ies)",
+      "evidenceRefs": [
+        "91 Days"
+      ],
+      "durationMs": 0,
+      "executionMode": "multi_agent_ai",
+      "stopReason": null
+    },
+    {
+      "eventId": "evt-3",
+      "role": "catalog_tool",
+      "round": 1,
+      "action": "catalog_search",
+      "toolName": "searchAnime",
+      "inputSummary": "query=\"91 Days\" filters={}",
+      "outputSummary": "Returned 1 record(s), 1 new",
+      "evidenceRefs": [
+        "anilist:7702"
+      ],
+      "durationMs": 0,
+      "executionMode": "multi_agent_ai",
+      "stopReason": null
+    },
+    {
+      "eventId": "evt-4",
+      "role": "catalog_tool",
+      "round": 1,
+      "action": "catalog_search",
+      "toolName": "searchAnime",
+      "inputSummary": "query=\"Flying Pussyfoot train\" filters={}",
+      "outputSummary": "Returned 0 record(s), 0 new",
+      "evidenceRefs": [],
+      "durationMs": 0,
+      "executionMode": "multi_agent_ai",
+      "stopReason": null
+    },
+    {
+      "eventId": "evt-5",
+      "role": "catalog_tool",
+      "round": 1,
+      "action": "catalog_search",
+      "toolName": "searchAnime",
+      "inputSummary": "query=\"Immortal gangsters and alchemists on a train calle\" filters={}",
+      "outputSummary": "Returned 0 record(s), 0 new",
+      "evidenceRefs": [],
+      "durationMs": 0,
+      "executionMode": "multi_agent_ai",
+      "stopReason": null
+    },
+    {
+      "eventId": "evt-6",
+      "role": "catalog_tool",
+      "round": 1,
+      "action": "fetch_details",
+      "toolName": "getAnimeDetails",
+      "inputSummary": "uid=anilist:7702",
+      "outputSummary": "Fetched details for 91 Days",
+      "evidenceRefs": [
+        "anilist:7702"
+      ],
+      "durationMs": 0,
+      "executionMode": "multi_agent_ai",
+      "stopReason": null
+    },
+    {
+      "eventId": "evt-7",
+      "role": "researcher",
+      "round": 1,
+      "action": "score_candidates",
+      "toolName": "evaluateCandidateAgainstClues",
+      "inputSummary": "Evaluated 1 unique candidate(s) against 2 clue(s)",
+      "outputSummary": "Surfaced 0 grounded match(es); top=none (0)",
+      "evidenceRefs": [],
+      "durationMs": 0,
+      "executionMode": "multi_agent_ai",
+      "stopReason": null
+    },
+    {
+      "eventId": "evt-8",
+      "role": "reviewer",
+      "round": 1,
+      "action": "review_evidence",
+      "toolName": "callGemini",
+      "inputSummary": "Reviewed 1 candidate(s) against 2 clue(s)",
+      "outputSummary": "decision=revise; 91 Days has no verified mention of alchemists or the Flying Pussyfoot train in its synopsis; seeking stronger evidence.",
+      "evidenceRefs": [
+        "anilist:7702"
+      ],
+      "durationMs": 0,
+      "executionMode": "multi_agent_ai",
+      "stopReason": null
+    },
+    {
+      "eventId": "evt-9",
+      "role": "researcher",
+      "round": 2,
+      "action": "revise_search_strategy",
+      "toolName": "generateRevisedSearchQueries",
+      "inputSummary": "Feedback: 91 Days has no verified mention of alchemists or the Flying Pussyfoot train in its synopsis; seeking stronger evidence.; priorQueries=3",
+      "outputSummary": "Proposed 1 title(s) and 2 search query(ies)",
+      "evidenceRefs": [
+        "Baccano!"
+      ],
+      "durationMs": 0,
+      "executionMode": "multi_agent_ai",
+      "stopReason": null
+    },
+    {
+      "eventId": "evt-10",
+      "role": "catalog_tool",
+      "round": 2,
+      "action": "catalog_search",
+      "toolName": "searchAnime",
+      "inputSummary": "query=\"Baccano!\" filters={}",
+      "outputSummary": "Returned 1 record(s), 1 new",
+      "evidenceRefs": [
+        "anilist:7701"
+      ],
+      "durationMs": 0,
+      "executionMode": "multi_agent_ai",
+      "stopReason": null
+    },
+    {
+      "eventId": "evt-11",
+      "role": "catalog_tool",
+      "round": 2,
+      "action": "blocked_duplicate_search",
+      "toolName": "searchAnime",
+      "inputSummary": "Blocked duplicate query \"Baccano!\"",
+      "outputSummary": "Skipped repeated identical tool request",
+      "evidenceRefs": [],
+      "durationMs": 0,
+      "executionMode": "multi_agent_ai",
+      "stopReason": null
+    },
+    {
+      "eventId": "evt-12",
+      "role": "catalog_tool",
+      "round": 2,
+      "action": "fetch_details",
+      "toolName": "getAnimeDetails",
+      "inputSummary": "uid=anilist:7701",
+      "outputSummary": "Fetched details for Baccano!",
+      "evidenceRefs": [
+        "anilist:7701"
+      ],
+      "durationMs": 0,
+      "executionMode": "multi_agent_ai",
+      "stopReason": null
+    },
+    {
+      "eventId": "evt-13",
+      "role": "researcher",
+      "round": 2,
+      "action": "score_candidates",
+      "toolName": "evaluateCandidateAgainstClues",
+      "inputSummary": "Evaluated 2 unique candidate(s) against 2 clue(s)",
+      "outputSummary": "Surfaced 1 grounded match(es); top=Baccano! (16)",
+      "evidenceRefs": [
+        "anilist:7701"
+      ],
+      "durationMs": 0,
+      "executionMode": "multi_agent_ai",
+      "stopReason": null
+    },
+    {
+      "eventId": "evt-14",
+      "role": "reviewer",
+      "round": 2,
+      "action": "review_revision",
+      "toolName": "callGemini",
+      "inputSummary": "Reviewed 2 candidate(s) against 2 clue(s)",
+      "outputSummary": "decision=accept; Revision succeeded: Baccano! matches all clues.",
+      "evidenceRefs": [
+        "anilist:7701"
+      ],
+      "durationMs": 0,
+      "executionMode": "multi_agent_ai",
+      "stopReason": null
+    },
+    {
+      "eventId": "evt-15",
+      "role": "orchestrator",
+      "round": 2,
+      "action": "stop",
+      "toolName": null,
+      "inputSummary": "Completed 2 round(s), 4 search(es)",
+      "outputSummary": "Stopped (accepted) with 1 candidate(s) in multi_agent_ai mode",
+      "evidenceRefs": [
+        "anilist:7701"
+      ],
+      "durationMs": 0,
+      "executionMode": "multi_agent_ai",
+      "stopReason": "accepted"
+    }
+  ]
+}
+--- END SAMPLE TRACE ---
+
+=====================================================
+TOTAL UNIT TESTS: 255 | PASSED: 255 | FAILED: 0
+=====================================================
+

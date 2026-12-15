@@ -1,0 +1,265 @@
+{
+  "generatedAt": "2026-12-15T20:52:58.317Z",
+  "llmProvider": "mock",
+  "totals": {
+    "totalQueries": 15,
+    "positiveQueries": 10,
+    "top3Hits": 10,
+    "top3HitRatePct": 100,
+    "averageRevisions": 0.6,
+    "terminatedWithin3Revisions": "15 of 15",
+    "failuresHandledGracefully": "5 of 5"
+  },
+  "results": [
+    {
+      "id": "scene-1",
+      "inputType": "scene",
+      "queryPreview": "A mad scientist puts green bananas in a microwav",
+      "roundsUsed": 1,
+      "revisions": 0,
+      "toolCallsMade": 4,
+      "sourcesUsed": [
+        "anilist"
+      ],
+      "fallbackUsed": true,
+      "finalStatus": "ok",
+      "expectedTitle": "Steins;Gate",
+      "expectedInTop3": true,
+      "gracefulFailure": null,
+      "durationMs": 37
+    },
+    {
+      "id": "scene-2",
+      "inputType": "scene",
+      "queryPreview": "A high school student picks up a black shinigami",
+      "roundsUsed": 1,
+      "revisions": 0,
+      "toolCallsMade": 4,
+      "sourcesUsed": [
+        "anilist"
+      ],
+      "fallbackUsed": true,
+      "finalStatus": "ok",
+      "expectedTitle": "Death Note",
+      "expectedInTop3": true,
+      "gracefulFailure": null,
+      "durationMs": 6
+    },
+    {
+      "id": "scene-3",
+      "inputType": "scene",
+      "queryPreview": "Space bounty hunters travel chasing criminals to",
+      "roundsUsed": 4,
+      "revisions": 3,
+      "toolCallsMade": 4,
+      "sourcesUsed": [
+        "cache",
+        "jikan"
+      ],
+      "fallbackUsed": true,
+      "finalStatus": "low confidence",
+      "expectedTitle": "Cowboy Bebop",
+      "expectedInTop3": true,
+      "gracefulFailure": null,
+      "durationMs": 5
+    },
+    {
+      "id": "scene-4",
+      "inputType": "scene",
+      "queryPreview": "Two brothers use alchemy for a philosopher stone",
+      "roundsUsed": 1,
+      "revisions": 0,
+      "toolCallsMade": 4,
+      "sourcesUsed": [
+        "anilist"
+      ],
+      "fallbackUsed": true,
+      "finalStatus": "ok",
+      "expectedTitle": "Fullmetal Alchemist: Brotherhood",
+      "expectedInTop3": true,
+      "gracefulFailure": null,
+      "durationMs": 4
+    },
+    {
+      "id": "scene-5",
+      "inputType": "scene",
+      "queryPreview": "Girl enters a spirit bathhouse after her parents",
+      "roundsUsed": 4,
+      "revisions": 3,
+      "toolCallsMade": 3,
+      "sourcesUsed": [
+        "anilist"
+      ],
+      "fallbackUsed": true,
+      "finalStatus": "low confidence",
+      "expectedTitle": "Spirited Away",
+      "expectedInTop3": true,
+      "gracefulFailure": null,
+      "durationMs": 4
+    },
+    {
+      "id": "title-1",
+      "inputType": "title",
+      "queryPreview": "Steins;Gate",
+      "roundsUsed": 1,
+      "revisions": 0,
+      "toolCallsMade": 1,
+      "sourcesUsed": [
+        "cache"
+      ],
+      "fallbackUsed": true,
+      "finalStatus": "ok",
+      "expectedTitle": "Steins;Gate",
+      "expectedInTop3": true,
+      "gracefulFailure": null,
+      "durationMs": 0
+    },
+    {
+      "id": "title-2",
+      "inputType": "title",
+      "queryPreview": "Death Note",
+      "roundsUsed": 1,
+      "revisions": 0,
+      "toolCallsMade": 1,
+      "sourcesUsed": [
+        "cache"
+      ],
+      "fallbackUsed": true,
+      "finalStatus": "ok",
+      "expectedTitle": "Death Note",
+      "expectedInTop3": true,
+      "gracefulFailure": null,
+      "durationMs": 0
+    },
+    {
+      "id": "title-3",
+      "inputType": "title",
+      "queryPreview": "Cowboy Bebop",
+      "roundsUsed": 1,
+      "revisions": 0,
+      "toolCallsMade": 1,
+      "sourcesUsed": [
+        "cache"
+      ],
+      "fallbackUsed": true,
+      "finalStatus": "ok",
+      "expectedTitle": "Cowboy Bebop",
+      "expectedInTop3": true,
+      "gracefulFailure": null,
+      "durationMs": 0
+    },
+    {
+      "id": "char-1",
+      "inputType": "character",
+      "queryPreview": "Ken Kaneki white hair half-ghoul with eyepatch m",
+      "roundsUsed": 1,
+      "revisions": 0,
+      "toolCallsMade": 4,
+      "sourcesUsed": [
+        "anilist",
+        "cache"
+      ],
+      "fallbackUsed": true,
+      "finalStatus": "ok",
+      "expectedTitle": "Tokyo Ghoul",
+      "expectedInTop3": true,
+      "gracefulFailure": null,
+      "durationMs": 3
+    },
+    {
+      "id": "char-2",
+      "inputType": "character",
+      "queryPreview": "Edward Elric automail metal arm alchemist",
+      "roundsUsed": 1,
+      "revisions": 0,
+      "toolCallsMade": 3,
+      "sourcesUsed": [
+        "cache",
+        "anilist"
+      ],
+      "fallbackUsed": true,
+      "finalStatus": "ok",
+      "expectedTitle": "Fullmetal Alchemist: Brotherhood",
+      "expectedInTop3": true,
+      "gracefulFailure": null,
+      "durationMs": 1
+    },
+    {
+      "id": "fail-empty",
+      "inputType": "failure",
+      "queryPreview": "",
+      "roundsUsed": 0,
+      "revisions": 0,
+      "toolCallsMade": 0,
+      "sourcesUsed": [],
+      "fallbackUsed": false,
+      "finalStatus": "ok:false",
+      "expectedTitle": null,
+      "expectedInTop3": null,
+      "gracefulFailure": true,
+      "durationMs": 1
+    },
+    {
+      "id": "fail-whitespace",
+      "inputType": "failure",
+      "queryPreview": "   \t\n  ",
+      "roundsUsed": 0,
+      "revisions": 0,
+      "toolCallsMade": 0,
+      "sourcesUsed": [],
+      "fallbackUsed": false,
+      "finalStatus": "ok:false",
+      "expectedTitle": null,
+      "expectedInTop3": null,
+      "gracefulFailure": true,
+      "durationMs": 0
+    },
+    {
+      "id": "fail-3000chars",
+      "inputType": "failure",
+      "queryPreview": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "roundsUsed": 0,
+      "revisions": 0,
+      "toolCallsMade": 0,
+      "sourcesUsed": [],
+      "fallbackUsed": false,
+      "finalStatus": "ok:false",
+      "expectedTitle": null,
+      "expectedInTop3": null,
+      "gracefulFailure": true,
+      "durationMs": 0
+    },
+    {
+      "id": "fail-gibberish",
+      "inputType": "failure",
+      "queryPreview": "xqzvplkmnop qwertyzxcvb asdfghjkl",
+      "roundsUsed": 4,
+      "revisions": 3,
+      "toolCallsMade": 1,
+      "sourcesUsed": [
+        "none"
+      ],
+      "fallbackUsed": true,
+      "finalStatus": "ok:false",
+      "expectedTitle": null,
+      "expectedInTop3": null,
+      "gracefulFailure": true,
+      "durationMs": 0
+    },
+    {
+      "id": "fail-wrongtype",
+      "inputType": "failure",
+      "queryPreview": "12345",
+      "roundsUsed": 0,
+      "revisions": 0,
+      "toolCallsMade": 0,
+      "sourcesUsed": [],
+      "fallbackUsed": false,
+      "finalStatus": "ok:false",
+      "expectedTitle": null,
+      "expectedInTop3": null,
+      "gracefulFailure": true,
+      "durationMs": 0
+    }
+  ]
+}

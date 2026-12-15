@@ -1,0 +1,142 @@
+{
+  "query": "Immortal gangsters on Flying Pussyfoot",
+  "roundsCompleted": 2,
+  "stopReason": "accepted",
+  "trace": [
+    {
+      "round": 0,
+      "agent": "Interpreter",
+      "role": "interpreter",
+      "action": "extract_clues",
+      "summary": "Extracted 1 clues (ai_success)",
+      "durationMs": 0,
+      "status": "ok"
+    },
+    {
+      "round": 1,
+      "agent": "Searcher",
+      "role": "researcher",
+      "action": "propose_searches",
+      "summary": "Proposed 1 title(s) and 3 search query(ies)",
+      "durationMs": 0,
+      "status": "ok"
+    },
+    {
+      "round": 1,
+      "agent": "Searcher",
+      "role": "catalog_tool",
+      "action": "catalog_search",
+      "summary": "Returned 1 record(s), 1 new",
+      "durationMs": 0,
+      "status": "ok"
+    },
+    {
+      "round": 1,
+      "agent": "Searcher",
+      "role": "catalog_tool",
+      "action": "catalog_search",
+      "summary": "Returned 1 record(s), 0 new",
+      "durationMs": 0,
+      "status": "ok"
+    },
+    {
+      "round": 1,
+      "agent": "Searcher",
+      "role": "catalog_tool",
+      "action": "catalog_search",
+      "summary": "Returned 1 record(s), 0 new",
+      "durationMs": 0,
+      "status": "ok"
+    },
+    {
+      "round": 1,
+      "agent": "Searcher",
+      "role": "catalog_tool",
+      "action": "fetch_details",
+      "summary": "Fetched details for 91 Days",
+      "durationMs": 0,
+      "status": "ok"
+    },
+    {
+      "round": 1,
+      "agent": "Searcher",
+      "role": "researcher",
+      "action": "score_candidates",
+      "summary": "Surfaced 0 grounded match(es); top=none (0)",
+      "durationMs": 0,
+      "status": "ok"
+    },
+    {
+      "round": 1,
+      "agent": "Reviewer",
+      "role": "reviewer",
+      "action": "review_evidence",
+      "summary": "decision=revise; 91 Days leaves Flying Pussyfoot unverified; broaden keywords or search Baccano.",
+      "durationMs": 1,
+      "status": "ok"
+    },
+    {
+      "round": 2,
+      "agent": "Searcher",
+      "role": "researcher",
+      "action": "revise_search_strategy",
+      "summary": "Proposed 1 title(s) and 2 search query(ies)",
+      "durationMs": 0,
+      "status": "ok"
+    },
+    {
+      "round": 2,
+      "agent": "Searcher",
+      "role": "catalog_tool",
+      "action": "catalog_search",
+      "summary": "Returned 1 record(s), 1 new",
+      "durationMs": 0,
+      "status": "ok"
+    },
+    {
+      "round": 2,
+      "agent": "Searcher",
+      "role": "catalog_tool",
+      "action": "blocked_duplicate_search",
+      "summary": "Skipped repeated identical tool request",
+      "durationMs": 0,
+      "status": "skipped"
+    },
+    {
+      "round": 2,
+      "agent": "Searcher",
+      "role": "catalog_tool",
+      "action": "fetch_details",
+      "summary": "Fetched details for Baccano!",
+      "durationMs": 0,
+      "status": "ok"
+    },
+    {
+      "round": 2,
+      "agent": "Searcher",
+      "role": "researcher",
+      "action": "score_candidates",
+      "summary": "Surfaced 1 grounded match(es); top=Baccano! (11)",
+      "durationMs": 0,
+      "status": "ok"
+    },
+    {
+      "round": 2,
+      "agent": "Reviewer",
+      "role": "reviewer",
+      "action": "review_revision",
+      "summary": "decision=accept; Revision accepted: Baccano! matches Flying Pussyfoot clues.",
+      "durationMs": 0,
+      "status": "ok"
+    },
+    {
+      "round": 2,
+      "agent": "Orchestrator",
+      "role": "orchestrator",
+      "action": "stop",
+      "summary": "Stopped (accepted) with 1 candidate(s) in multi_agent_ai mode",
+      "durationMs": 1,
+      "status": "ok"
+    }
+  ]
+}
